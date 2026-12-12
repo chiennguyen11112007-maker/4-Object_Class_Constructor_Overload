@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Java Lecture 4: OOP Part 1 (User Mode) — 503005 TDTU</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & THEME VARIABLES
+       ========================================================================== */
+    :root {
+      --bg-app: #0b1120;
+      --bg-sidebar: #0f172a;
+      --bg-card: #1e293b;
+      --bg-card-hover: #26354d;
+      --bg-elevated: #0f172a;
+      --bg-code: #070b14;
+      --border: #334155;
+      --border-light: rgba(148, 163, 184, 0.15);
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --blue: #3b82f6;
+      --blue-soft: rgba(59, 130, 246, 0.15);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.14);
+      --purple: #a855f7;
+      --purple-soft: rgba(168, 85, 247, 0.14);
+      --orange: #f97316;
+      --orange-soft: rgba(249, 115, 22, 0.14);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="light"] {
+      --bg-app: #f1f5f9;
+      --bg-sidebar: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f8fafc;
+      --bg-elevated: #f8fafc;
+      --bg-code: #0f172a;
+      --border: #cbd5e1;
+      --border-light: rgba(15, 23, 42, 0.08);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.12);
+    }
+
+    /* ==========================================================================
+       BASE & LAYOUT
+       ========================================================================== */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: var(--font-sans);
+      background: var(--bg-app);
+      color: var(--text-primary);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .app-shell { display: flex; min-height: 100vh; }
+
+    /* Desktop Sidebar */
+    .sidebar {
+      width: 280px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      position: fixed; top: 0; bottom: 0; left: 0;
+      z-index: 40; padding: 20px 16px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      padding-bottom: 18px; border-bottom: 1px solid var(--border-light);
+      margin-bottom: 18px;
+    }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 16px; color: #fff; flex-shrink: 0;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+      font-family: var(--font-mono);
+    }
+    .brand-text h1 { font-size: 15px; font-weight: 700; line-height: 1.25; }
+    .brand-text span { font-size: 12px; color: var(--text-secondary); }
+
+    .nav-list { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .nav-btn {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 11px 14px;
+      border: 1px solid transparent; border-radius: var(--radius-md);
+      background: transparent; color: var(--text-secondary);
+      font-size: 13.5px; font-weight: 600; cursor: pointer;
+      text-align: left; transition: all 0.18s ease;
+    }
+    .nav-btn:hover { background: var(--bg-card); color: var(--text-primary); }
+    .nav-btn.active {
+      background: var(--cyan-soft); color: var(--cyan);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .nav-badge {
+      margin-left: auto; font-size: 11px; padding: 2px 7px;
+      border-radius: 999px; background: var(--bg-card);
+      color: var(--text-secondary); font-weight: 700;
+    }
+    .nav-btn.active .nav-badge { background: var(--cyan); color: #0b1120; }
+
+    .sidebar-footer {
+      padding-top: 16px; border-top: 1px solid var(--border-light);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .progress-mini {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 10px 12px;
+    }
+    .progress-mini-header {
+      display: flex; justify-content: space-between;
+      font-size: 12px; font-weight: 600; margin-bottom: 6px;
+      color: var(--text-secondary);
+    }
+    .progress-bar-track {
+      height: 7px; background: var(--bg-app);
+      border-radius: 999px; overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue), var(--cyan), var(--purple));
+      border-radius: 999px; transition: width 0.35s ease; width: 0%;
+    }
+    .theme-toggle-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 9px 12px; border-radius: var(--radius-md);
+      border: 1px solid var(--border); background: var(--bg-card);
+      color: var(--text-primary); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: 0.2s;
+    }
+    .theme-toggle-btn:hover { border-color: var(--cyan); }
+
+    /* Mobile Header & Bottom Nav */
+    .mobile-header {
+      display: none; position: fixed; top: 0; left: 0; right: 0;
+      height: 58px; background: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border); padding: 0 14px;
+      align-items: center; justify-content: space-between; z-index: 50;
+    }
+    .mobile-bottom-nav {
+      display: none; position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--bg-sidebar); border-top: 1px solid var(--border);
+      z-index: 50; padding: 6px 4px; justify-content: space-around;
+    }
+    .mobile-nav-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      background: transparent; border: none; color: var(--text-secondary);
+      font-size: 11px; font-weight: 600; padding: 6px 4px;
+      border-radius: 10px; cursor: pointer; flex: 1;
+    }
+    .mobile-nav-btn.active { color: var(--cyan); background: var(--cyan-soft); }
+
+    /* Main Content + Top Progress Header */
+    .main-content {
+      flex: 1; margin-left: 280px;
+      padding: 24px 32px 60px;
+      max-width: 1240px; width: 100%;
+    }
+    .top-progress-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 12px 18px;
+      margin-bottom: 22px; box-shadow: var(--shadow);
+    }
+
+    .module-section { display: none; animation: fadeIn 0.25s ease; }
+    .module-section.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .page-header { margin-bottom: 20px; }
+    .page-header h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 5px; }
+    .page-header p { color: var(--text-secondary); font-size: 14px; }
+
+    /* ==========================================================================
+       COMMON UI COMPONENTS
+       ========================================================================== */
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow);
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 9px 14px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--bg-elevated);
+      color: var(--text-primary); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.16s ease;
+    }
+    .btn:hover { border-color: var(--cyan); transform: translateY(-1px); }
+    .btn-primary { background: var(--cyan); border-color: var(--cyan); color: #0b1120; }
+    .btn-primary:hover { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+    .btn-orange { background: var(--orange-soft); border-color: rgba(249,115,22,0.45); color: var(--orange); }
+    .btn-purple { background: var(--purple-soft); border-color: rgba(168,85,247,0.45); color: var(--purple); }
+    .btn-green { background: var(--green-soft); border-color: rgba(34,197,94,0.45); color: var(--green); }
+    .btn-red { background: var(--red-soft); border-color: rgba(239,68,68,0.45); color: var(--red); }
+    .btn-sm { padding: 6px 11px; font-size: 12.5px; }
+
+    .tag {
+      display: inline-flex; align-items: center; padding: 3px 9px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    }
+    .tag-blue { background: var(--blue-soft); color: var(--blue); }
+    .tag-cyan { background: var(--cyan-soft); color: var(--cyan); }
+    .tag-purple { background: var(--purple-soft); color: var(--purple); }
+    .tag-orange { background: var(--orange-soft); color: var(--orange); }
+    .tag-green { background: var(--green-soft); color: var(--green); }
+    .tag-red { background: var(--red-soft); color: var(--red); }
+
+    code, pre { font-family: var(--font-mono); }
+    .inline-code {
+      background: rgba(56, 189, 248, 0.12); color: var(--cyan);
+      padding: 2px 6px; border-radius: 5px; font-size: 0.9em;
+    }
+    [data-theme="light"] .inline-code { background: rgba(14, 116, 144, 0.1); color: #0369a1; }
+    .code-block {
+      background: var(--bg-code); color: #e2e8f0;
+      padding: 14px 16px; border-radius: var(--radius-md);
+      border: 1px solid #1e293b; overflow-x: auto;
+      font-size: 13px; line-height: 1.55; white-space: pre;
+    }
+    .input-box {
+      padding: 8px 12px; border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border); background: var(--bg-elevated);
+      color: var(--text-primary); font-family: var(--font-mono); font-size: 13.5px;
+      outline: none;
+    }
+    .input-box:focus { border-color: var(--cyan); }
+
+    /* ==========================================================================
+       TAB 1: OVERVIEW
+       ========================================================================== */
+    .roadmap-grid { display: flex; flex-direction: column; gap: 12px; }
+    .topic-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-md); overflow: hidden; transition: border-color 0.2s;
+    }
+    .topic-card.completed { border-color: rgba(34, 197, 94, 0.5); }
+    .topic-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 15px 18px; cursor: pointer; gap: 12px;
+    }
+    .topic-header:hover { background: var(--bg-card-hover); }
+    .topic-title-wrap { display: flex; align-items: center; gap: 12px; }
+    .topic-num {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--blue-soft); color: var(--cyan);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 13px; flex-shrink: 0;
+    }
+    .topic-card.completed .topic-num { background: var(--green-soft); color: var(--green); }
+    .topic-title { font-weight: 700; font-size: 15px; }
+    .topic-sub { font-size: 12.5px; color: var(--text-secondary); }
+    .topic-body { display: none; padding: 0 18px 18px; border-top: 1px solid var(--border-light); }
+    .topic-card.open .topic-body { display: block; }
+    .topic-body ul { padding-left: 20px; margin: 12px 0; color: var(--text-secondary); font-size: 14px; }
+    .topic-body li { margin-bottom: 6px; }
+    .topic-body strong { color: var(--text-primary); }
+
+    .mini-table {
+      width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px;
+    }
+    .mini-table th, .mini-table td {
+      border: 1px solid var(--border); padding: 8px 10px; text-align: left;
+    }
+    .mini-table th { background: var(--bg-elevated); color: var(--cyan); }
+
+    /* ==========================================================================
+       TAB 2: INTERACTIVE LABS
+       ========================================================================== */
+    .lab-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .lab-tab-btn {
+      padding: 9px 13px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--bg-card);
+      color: var(--text-secondary); font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: 0.2s;
+    }
+    .lab-tab-btn:hover { color: var(--text-primary); border-color: var(--cyan); }
+    .lab-tab-btn.active { background: var(--cyan-soft); color: var(--cyan); border-color: var(--cyan); }
+    .lab-panel { display: none; }
+    .lab-panel.active { display: block; animation: fadeIn 0.2s ease; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    /* Lab 1: Scanner Buffer */
+    .buf-cells {
+      display: flex; flex-wrap: wrap; gap: 5px; margin: 14px 0;
+      padding: 14px; background: var(--bg-elevated);
+      border: 1px solid var(--border); border-radius: var(--radius-md);
+    }
+    .buf-cell {
+      min-width: 38px; padding: 8px 5px; text-align: center;
+      border-radius: 7px; border: 1.5px solid var(--border);
+      background: var(--bg-card); font-family: var(--font-mono);
+      transition: all 0.2s;
+    }
+    .buf-cell.read-s1 { border-color: var(--cyan); background: var(--cyan-soft); color: var(--cyan); }
+    .buf-cell.read-flush { border-color: var(--purple); background: var(--purple-soft); color: var(--purple); text-decoration: line-through; }
+    .buf-cell.read-s2 { border-color: var(--orange); background: var(--orange-soft); color: var(--orange); }
+    .buf-cell.cursor { box-shadow: 0 0 0 2px var(--green); }
+
+    /* Lab 4: Random Chips */
+    .rand-grid {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+    }
+    .rand-chip {
+      min-width: 44px; padding: 7px 10px; text-align: center;
+      border-radius: 8px; background: var(--bg-card);
+      border: 1.5px solid var(--cyan); font-family: var(--font-mono);
+      font-weight: 800; font-size: 14px; color: var(--cyan);
+    }
+
+    /* Lab 5: Point Canvas & Memory */
+    #pointCanvas {
+      width: 100%; max-width: 420px; height: 280px;
+      background: var(--bg-code); border: 1px solid var(--border);
+      border-radius: var(--radius-md); display: block;
+    }
+
+    /* Lab 6: Wrapper Highlight */
+    .wrap-hl { background: var(--orange-soft); font-weight: 700; color: var(--orange); }
+
+    /* ==========================================================================
+       TAB 3: 3D FLASHCARDS
+       ========================================================================== */
+    .fc-controls {
+      display: flex; flex-wrap: wrap; gap: 10px;
+      align-items: center; justify-content: space-between; margin-bottom: 18px;
+    }
+    .fc-stage {
+      perspective: 1200px; max-width: 680px; margin: 0 auto 20px;
+      height: 310px; cursor: pointer;
+    }
+    .fc-inner {
+      position: relative; width: 100%; height: 100%;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .fc-stage.flipped .fc-inner { transform: rotateY(180deg); }
+    .fc-face {
+      position: absolute; inset: 0;
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 26px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: var(--shadow);
+    }
+    .fc-back {
+      transform: rotateY(180deg); border-color: var(--cyan);
+      background: linear-gradient(145deg, var(--bg-card), var(--bg-elevated));
+    }
+    .fc-question { font-size: 18.5px; font-weight: 700; text-align: center; margin: auto 0; line-height: 1.45; }
+    .fc-answer { font-size: 15.5px; text-align: center; margin: auto 0; line-height: 1.6; }
+    .fc-hint { font-size: 12px; color: var(--text-muted); text-align: center; }
+    .fc-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 680px; margin: 0 auto; }
+
+    /* ==========================================================================
+       TAB 4: 40-QUESTION QUIZ
+       ========================================================================== */
+    .quiz-layout { display: grid; grid-template-columns: 1fr 290px; gap: 20px; align-items: start; }
+    .quiz-options { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+    .quiz-opt {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 12px 15px; border-radius: var(--radius-md);
+      border: 1.5px solid var(--border); background: var(--bg-elevated);
+      color: var(--text-primary); text-align: left; font-size: 14px;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .quiz-opt:hover:not(:disabled) { border-color: var(--cyan); background: var(--bg-card-hover); }
+    .quiz-opt.correct { border-color: var(--green); background: var(--green-soft); }
+    .quiz-opt.wrong { border-color: var(--red); background: var(--red-soft); }
+    .opt-letter {
+      width: 26px; height: 26px; border-radius: 7px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 12.5px; flex-shrink: 0;
+    }
+    .quiz-opt.correct .opt-letter { background: var(--green); color: #fff; border-color: var(--green); }
+    .quiz-opt.wrong .opt-letter { background: var(--red); color: #fff; border-color: var(--red); }
+
+    .quiz-explain {
+      padding: 13px 15px; border-radius: var(--radius-md);
+      background: var(--cyan-soft); border-left: 4px solid var(--cyan);
+      font-size: 13.5px; margin-top: 12px; display: none;
+    }
+    .quiz-explain.show { display: block; }
+
+    .q-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 12px; max-height: 360px; overflow-y: auto; padding-right: 4px; }
+    .q-dot {
+      height: 32px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--bg-elevated); color: var(--text-secondary);
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .q-dot.current { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 0 2px var(--cyan-soft); }
+    .q-dot.is-correct { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+    .q-dot.is-wrong { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+
+    /* ==========================================================================
+       TAB 5: 10 TRAPS & Q&A
+       ========================================================================== */
+    .trap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .trap-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-top: 3px solid var(--orange); border-radius: var(--radius-md); padding: 16px;
+    }
+    .trap-card h4 { font-size: 14.5px; margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; }
+    .trap-card p { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+    .vs-box {
+      font-family: var(--font-mono); font-size: 12px; padding: 9px 11px;
+      border-radius: 8px; background: var(--bg-code); line-height: 1.55;
+    }
+    .vs-wrong { color: #f87171; display: block; }
+    .vs-right { color: #4ade80; display: block; }
+
+    .qa-card {
+      background: var(--bg-card); border: 1px solid var(--purple);
+      border-radius: var(--radius-lg); padding: 18px; margin-bottom: 14px;
+    }
+    .qa-answer {
+      display: none; margin-top: 12px; padding-top: 12px;
+      border-top: 1px solid var(--border-light); font-size: 14px; color: var(--text-secondary);
+    }
+    .qa-answer.show { display: block; }
+
+    @media (max-width: 960px) {
+      .sidebar { display: none; }
+      .mobile-header, .mobile-bottom-nav { display: flex; }
+      .main-content { margin-left: 0; padding: 74px 16px 86px; }
+      .two-col, .quiz-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Mobile Top Header -->
+  <header class="mobile-header">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <div class="brand-icon" style="width:32px; height:32px; font-size:12px;">OOP</div>
+      <div>
+        <div style="font-weight:700; font-size:13.5px;">Bài 4: OOP Part 1 (User Mode)</div>
+        <div style="font-size:11px; color:var(--text-secondary);">503005 • TDTU Offline</div>
+      </div>
+    </div>
+    <button class="btn btn-sm" id="mobileThemeBtn" onclick="toggleTheme()">☀️ Light</button>
+  </header>
+
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">OOP1</div>
+        <div class="brand-text">
+          <h1>OOP Part 1: User Mode</h1>
+          <span>503005 • Lecture 4 (TDTU)</span>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">
+          <span>🗺️</span> Tổng quan &amp; Lộ trình
+          <span class="nav-badge" id="navOverviewBadge">0/8</span>
+        </button>
+        <button class="nav-btn" data-tab="labs" onclick="switchTab('labs')">
+          <span>🧪</span> Phòng Lab Trực Quan
+          <span class="nav-badge">6</span>
+        </button>
+        <button class="nav-btn" data-tab="flashcards" onclick="switchTab('flashcards')">
+          <span>🗂️</span> Flashcards 3D
+          <span class="nav-badge" id="navFcBadge">0/24</span>
+        </button>
+        <button class="nav-btn" data-tab="quiz" onclick="switchTab('quiz')">
+          <span>📝</span> Trắc nghiệm 40 câu
+          <span class="nav-badge" id="navQuizBadge">0/40</span>
+        </button>
+        <button class="nav-btn" data-tab="traps" onclick="switchTab('traps')">
+          <span>⚠️</span> 10 Bẫy thi &amp; Vấn đáp
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="progress-mini">
+          <div class="progress-mini-header">
+            <span>Tiến độ Bài 4</span>
+            <span id="sidebarProgressPct">0%</span>
+          </div>
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="sidebarProgressFill"></div>
+          </div>
+        </div>
+        <button class="theme-toggle-btn" id="desktopThemeBtn" onclick="toggleTheme()">
+          ☀️ Chuyển sang Light Mode
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+      <!-- Global Header Progress Bar -->
+      <div class="top-progress-bar">
+        <div>
+          <div style="font-size:13px; font-weight:700;">Tiến độ tổng thể Bài giảng 4 (503005)</div>
+          <div style="font-size:12px; color:var(--text-secondary);" id="headerStatsText">Lý thuyết: 0/8 • Flashcards: 0/24 • Trắc nghiệm đúng: 0/40</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px; min-width:200px; flex:0 1 260px;">
+          <div class="progress-bar-track" style="flex:1; height:9px;">
+            <div class="progress-bar-fill" id="headerProgressFill"></div>
+          </div>
+          <strong style="font-size:14px; color:var(--cyan);" id="headerProgressPct">0%</strong>
+        </div>
+      </div>
+
+      <!-- ====================================================================
+           TAB 1: TỔNG QUAN & LỘ TRÌNH (8 THẺ)
+           ==================================================================== -->
+      <section id="tab-overview" class="module-section active">
+        <div class="page-header">
+          <h2>🗺️ Tổng quan &amp; Lộ trình Bài 4: OOP (Phần 1 – User Mode)</h2>
+          <p>Sử dụng các lớp dịch vụ (Service Classes) trong Java API. Bấm từng thẻ để mở rộng kiến thức và đánh dấu "Đã học".</p>
+        </div>
+        <div class="roadmap-grid" id="roadmapContainer"></div>
+      </section>
+
+      <!-- ====================================================================
+           TAB 2: PHÒNG LAB TRỰC QUAN (6 LAB)
+           ==================================================================== -->
+      <section id="tab-labs" class="module-section">
+        <div class="page-header">
+          <h2>🧪 Phòng Lab Trực Quan (6 Lab Tương Tác)</h2>
+          <p>Thực hành trực tiếp bộ đệm Scanner, Class vs Instance Method, Overloading, DecimalFormat, Random Seed, Point 2D và Wrapper Classes.</p>
+        </div>
+
+        <div class="lab-tabs">
+          <button class="lab-tab-btn active" onclick="switchLab(1)">Lab 1: Bộ đệm Scanner</button>
+          <button class="lab-tab-btn" onclick="switchLab(2)">Lab 2: Static &amp; Overloading</button>
+          <button class="lab-tab-btn" onclick="switchLab(3)">Lab 3: DecimalFormat</button>
+          <button class="lab-tab-btn" onclick="switchLab(4)">Lab 4: Random &amp; Seed</button>
+          <button class="lab-tab-btn" onclick="switchLab(5)">Lab 5: Point 2D &amp; NPE</button>
+          <button class="lab-tab-btn" onclick="switchLab(6)">Lab 6: Wrapper Classes</button>
+        </div>
+
+        <!-- LAB 1: SCANNER INPUT BUFFER VISUALIZER -->
+        <div id="lab-1" class="lab-panel active card">
+          <h3 style="font-size:18px; margin-bottom:6px;">Lab 1: Mô phỏng Bộ đệm Scanner (Input Buffer Visualizer)</h3>
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">
+            Nhập chuỗi có khoảng trắng (VD: <code class="inline-code">Wilson Wee</code>) rồi bấm từng bước để xem con trỏ di chuyển trên mảng ký tự (gồm cả dấu cách <code class="inline-code">␣</code> và <code class="inline-code">\n</code>).
+          </p>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+            <input type="text" id="bufInput" class="input-box" value="Wilson Wee" style="width:200px;" oninput="resetBufferLab()">
+            <select id="bufMode" class="input-box" onchange="resetBufferLab()">
+              <option value="trap">Chế độ 1: Code dính bẫy trôi lệnh</option>
+              <option value="flush">Chế độ 2: Code đã xả đệm (thêm sc.nextLine())</option>
+            </select>
+            <button class="btn btn-primary btn-sm" onclick="stepBufferLab()">▶ Bước tiếp theo</button>
+            <button class="btn btn-sm" onclick="resetBufferLab()">↺ Reset</button>
+          </div>
+
+          <div class="buf-cells" id="bufCells"></div>
+
+          <div class="two-col">
+            <div class="code-block" id="bufCodeView" style="font-size:12.5px;"></div>
+            <div style="background:var(--bg-elevated); padding:14px; border-radius:var(--radius-md); border:1px solid var(--border); font-size:13.5px;">
+              <strong style="color:var(--cyan);">Trạng thái biến &amp; Giải thích:</strong>
+              <div id="bufVarsOut" style="margin-top:8px; font-family:var(--font-mono);"></div>
+              <div id="bufExplainOut" style="margin-top:10px; color:var(--text-secondary);"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LAB 2: STATIC VS INSTANCE & OVERLOADING CHECKER -->
+        <div id="lab-2" class="lab-panel card">
+          <h3 style="font-size:18px; margin-bottom:6px;">Lab 2: Class Method (static) vs Instance Method &amp; Overloading Checker</h3>
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">1. Bấm vào từng lời gọi phương thức Java API để kiểm tra hợp lệ hay lỗi biên dịch:</p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;" id="staticCallBtns"></div>
+          <div class="code-block" id="staticCallOut" style="margin-bottom:20px;"></div>
+
+          <div style="padding-top:16px; border-top:1px solid var(--border-light);">
+            <h4 style="margin-bottom:8px;">2. Bộ kiểm tra Overloading (Nạp chồng phương thức)</h4>
+            <p style="font-size:13px; color:var(--text-secondary); margin-bottom:10px;">Chọn cặp phương thức cùng tên trong một lớp để kiểm tra quy tắc Overloading:</p>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;" id="overloadBtns"></div>
+            <div class="code-block" id="overloadOut"></div>
+          </div>
+        </div>
+
+        <!-- LAB 3: DECIMALFORMAT LIVE PLAYGROUND -->
+        <div id="lab-3" class="lab-panel card">
+          <h3 style="font-size:18px; margin-bottom:6px;">Lab 3: DecimalFormat Live Playground (<code class="inline-code">java.text.DecimalFormat</code>)</h3>
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:14px;">
+            Ký hiệu <code class="inline-code">0</code> bắt buộc hiện chữ số (thiếu điền 0), <code class="inline-code">#</code> ẩn số 0 thừa, <code class="inline-code">%</code> nhân 100 và thêm %.
+          </p>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+            <label style="font-size:13px;">Số thực <code class="inline-code">x</code>:
+              <input type="number" step="any" id="dfNum" class="input-box" value="12.3" style="width:130px;" oninput="updateDecimalFormat()">
+            </label>
+            <button class="btn btn-sm" onclick="setDfNum(12.3)">12.3</button>
+            <button class="btn btn-sm" onclick="setDfNum(Math.PI)">Math.PI</button>
+            <button class="btn btn-sm" onclick="setDfNum(0.456)">0.456</button>
+            <button class="btn btn-sm" onclick="setDfNum(1234567.8)">1234567.8</button>
+          </div>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px;">
+            <label style="font-size:13px;">Pattern:
+              <input type="text" id="dfPattern" class="input-box" value="0.000" style="width:140px;" oninput="updateDecimalFormat()">
+            </label>
+            <button class="btn btn-sm btn-cyan" onclick="setDfPattern('0.000')">"0.000"</button>
+            <button class="btn btn-sm btn-purple" onclick="setDfPattern('#.###')">"#.###"</button>
+            <button class="btn btn-sm btn-orange" onclick="setDfPattern('0.00%')">"0.00%"</button>
+            <button class="btn btn-sm btn-green" onclick="setDfPattern('#,##0.00')">"#,##0.00"</button>
+          </div>
+
+          <div class="two-col">
+            <div style="padding:16px; border-radius:var(--radius-md); background:var(--bg-elevated); border:1.5px solid var(--cyan);">
+              <div style="font-size:12px; color:var(--text-secondary);">Kết quả chuỗi <code class="inline-code">df.format(x)</code>:</div>
+              <div id="dfResultStr" style="font-size:26px; font-weight:800; color:var(--cyan); font-family:var(--font-mono); margin-top:4px;"></div>
+            </div>
+            <div style="padding:16px; border-radius:var(--radius-md); background:var(--bg-elevated); border:1.5px solid var(--green);">
+              <div style="font-size:12px; color:var(--text-secondary);">Chứng minh biến gốc <code class="inline-code">double x</code>:</div>
+              <div id="dfOrigVal" style="font-size:22px; font-weight:800; color:var(--green); font-family:var(--font-mono); margin-top:4px;"></div>
+              <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">df.format(x) KHÔNG làm thay đổi giá trị gốc của x!</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LAB 4: RANDOM & SEED SIMULATOR -->
+        <div id="lab-4" class="lab-panel card">
+          <h3 style="font-size:18px; margin-bottom:6px;">Lab 4: Random &amp; Seed Simulator (<code class="inline-code">[min, max]</code>)</h3>
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">
+            <code class="inline-code">rnd.nextInt(n)</code> trả về số nguyên trong <code class="inline-code">[0, n - 1]</code>. Để lấy đủ cả <code class="inline-code">min</code> và <code class="inline-code">max</code>, số lượng giá trị là <code class="inline-code">max - min + 1</code>.
+          </p>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+            <label style="font-size:13px;">min: <input type="number" id="rndMin" class="input-box" value="51" style="width:80px;" oninput="runRandomSim()"></label>
+            <label style="font-size:13px;">max: <input type="number" id="rndMax" class="input-box" value="70" style="width:80px;" oninput="runRandomSim()"></label>
+            <button class="btn btn-sm" onclick="setRndPreset(51, 70)">Preset [51, 70]</button>
+            <button class="btn btn-sm" onclick="setRndPreset(-10, 10)">Preset [-10, 10]</button>
+            <label style="font-size:13px; cursor:pointer; display:flex; align-items:center; gap:6px; margin-left:6px;">
+              <input type="checkbox" id="rndUseSeed" onchange="runRandomSim()"> Seed cố định (<code>12345L</code>)
+            </label>
+            <button class="btn btn-primary btn-sm" onclick="runRandomSim()">🎲 Chạy lại từ đầu (15 số)</button>
+          </div>
+
+          <div class="code-block" id="rndCodeOut" style="font-size:12.5px;"></div>
+          <div id="rndNote" style="font-size:12.5px; color:var(--orange); margin-top:8px; font-weight:600;"></div>
+          <div class="rand-grid" id="rndResults"></div>
+        </div>
+
+        <!-- LAB 5: POINT 2D & NULLPOINTEREXCEPTION -->
+        <div id="lab-5" class="lab-panel card">
+          <h3 style="font-size:18px; margin-bottom:6px;">Lab 5: Lớp <code class="inline-code">java.awt.Point</code> 2D &amp; Mô phỏng NullPointerException</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0;">
+            <button class="btn btn-sm btn-red" onclick="setPointMode(1)">1. Point pt; (Chưa khởi tạo)</button>
+            <button class="btn btn-sm btn-orange" onclick="setPointMode(2)">2. Point pt = null; (NPE)</button>
+            <button class="btn btn-sm btn-green" onclick="setPointMode(3)">3. Point pt = new Point(12, -7);</button>
+          </div>
+
+          <div class="two-col">
+            <div>
+              <canvas id="pointCanvas" width="420" height="280"></canvas>
+              <div id="pointControls" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+                <button class="btn btn-sm btn-cyan" onclick="movePoint(5, 8)">pt.move(5, 8)</button>
+                <button class="btn btn-sm btn-purple" onclick="translatePoint(-3, 4)">pt.translate(-3, 4)</button>
+                <button class="btn btn-sm" onclick="movePoint(12, -7)">Reset (12, -7)</button>
+              </div>
+            </div>
+            <div>
+              <div class="code-block" id="pointStatusBox" style="font-size:12.5px; margin-bottom:12px;"></div>
+              <div style="padding:14px; border-radius:var(--radius-md); background:var(--bg-elevated); border:1px solid var(--border); font-family:var(--font-mono); font-size:13px;" id="pointMemBox"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LAB 6: WRAPPER CLASSES & CONVERSION -->
+        <div id="lab-6" class="lab-panel card">
+          <h3 style="font-size:18px; margin-bottom:6px;">Lab 6: Wrapper Classes (Lớp bao) &amp; Chuyển đổi kiểu</h3>
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">8 kiểu nguyên thủy và Wrapper Class tương ứng (chú ý 2 tên viết đầy đủ được tô cam):</p>
+
+          <div class="two-col">
+            <table class="mini-table">
+              <thead><tr><th>Kiểu nguyên thủy</th><th>Wrapper Class</th><th>Ghi chú</th></tr></thead>
+              <tbody>
+                <tr class="wrap-hl"><td><code>int</code></td><td><code>Integer</code></td><td>Hay nhầm với Int!</td></tr>
+                <tr class="wrap-hl"><td><code>char</code></td><td><code>Character</code></td><td>Hay nhầm với Char!</td></tr>
+                <tr><td><code>byte</code></td><td><code>Byte</code></td><td>Viết hoa chữ cái đầu</td></tr>
+                <tr><td><code>short</code></td><td><code>Short</code></td><td>Viết hoa chữ cái đầu</td></tr>
+                <tr><td><code>long</code></td><td><code>Long</code></td><td>Viết hoa chữ cái đầu</td></tr>
+                <tr><td><code>float</code></td><td><code>Float</code></td><td>Viết hoa chữ cái đầu</td></tr>
+                <tr><td><code>double</code></td><td><code>Double</code></td><td>Viết hoa chữ cái đầu</td></tr>
+                <tr><td><code>boolean</code></td><td><code>Boolean</code></td><td>Viết hoa chữ cái đầu</td></tr>
+              </tbody>
+            </table>
+
+            <div style="background:var(--bg-elevated); padding:16px; border-radius:var(--radius-md); border:1px solid var(--border);">
+              <h4 style="margin-bottom:8px;">Máy thử chuyển đổi Live (String ↔ int)</h4>
+              <label style="font-size:13px;">Nhập chuỗi số nguyên:
+                <input type="text" id="wrapInput" class="input-box" value="28" style="width:140px; margin-left:6px;" oninput="updateWrapperLab()">
+              </label>
+              <div class="code-block" id="wrapOut" style="margin-top:12px; font-size:12.5px;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           TAB 3: FLASHCARDS 3D (24 THẺ)
+           ==================================================================== -->
+      <section id="tab-flashcards" class="module-section">
+        <div class="page-header">
+          <h2>🗂️ Flashcards 3D Ôn Thi (24 Thẻ cốt lõi)</h2>
+          <p>Bấm vào thẻ hoặc nhấn <code class="inline-code">Space</code> để lật. Dùng <code class="inline-code">←</code> / <code class="inline-code">→</code> để chuyển thẻ.</p>
+        </div>
+
+        <div class="fc-controls">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select id="fcFilter" class="input-box" onchange="filterFlashcards()">
+              <option value="all">Tất cả chủ đề (24)</option>
+              <option value="Scanner &amp; String">Scanner &amp; String</option>
+              <option value="OOP Core">OOP Core</option>
+              <option value="DecimalFormat &amp; Random">DecimalFormat &amp; Random</option>
+              <option value="Wrapper &amp; Point">Wrapper &amp; Point</option>
+              <option value="Abstraction">Abstraction</option>
+              <option value="review">Chỉ thẻ chưa thuộc</option>
+            </select>
+            <button class="btn btn-sm" onclick="shuffleFlashcards()">🔀 Xáo trộn</button>
+          </div>
+          <div style="font-size:13.5px; font-weight:700; color:var(--text-secondary);" id="fcCounter">Thẻ 1 / 24</div>
+        </div>
+
+        <div class="fc-stage" id="fcStage" onclick="flipCard()">
+          <div class="fc-inner">
+            <div class="fc-face fc-front">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="tag tag-cyan" id="fcCategory">Chủ đề</span>
+                <span class="tag" id="fcStatusTag">Chưa thuộc</span>
+              </div>
+              <div class="fc-question" id="fcQuestion"></div>
+              <div class="fc-hint">Bấm vào thẻ hoặc nhấn Space để xem đáp án</div>
+            </div>
+            <div class="fc-face fc-back">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="tag tag-purple">Đáp án &amp; Bản chất</span>
+                <span style="font-size:12px; color:var(--text-muted);">503005 • Lec 4</span>
+              </div>
+              <div class="fc-answer" id="fcAnswer"></div>
+              <div class="fc-hint">Đánh dấu "Đã thuộc" hoặc "Ôn lại" bên dưới</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fc-actions">
+          <button class="btn" onclick="prevCard()">← Thẻ trước</button>
+          <button class="btn btn-green" onclick="markCard(true)">✓ Đã thuộc</button>
+          <button class="btn btn-purple" onclick="markCard(false)">↻ Ôn lại</button>
+          <button class="btn" onclick="nextCard()">Thẻ tiếp →</button>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           TAB 4: TRẮC NGHIỆM 40 CÂU
+           ==================================================================== -->
+      <section id="tab-quiz" class="module-section">
+        <div class="page-header">
+          <h2>📝 Trắc nghiệm 40 câu chuẩn đề thi</h2>
+          <p>Phím tắt: <code class="inline-code">1</code> (A), <code class="inline-code">2</code> (B), <code class="inline-code">3</code> (C), <code class="inline-code">4</code> (D), <code class="inline-code">Enter</code> (Câu tiếp theo).</p>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:16px;">
+          <select id="quizScopeFilter" class="input-box" onchange="applyQuizFilter()">
+            <option value="all">Tất cả 40 câu</option>
+            <option value="part1">Phần 1: User Mode (Câu 1–14)</option>
+            <option value="part2">Mở rộng: Designer Mode &amp; UML (Câu 15–40)</option>
+          </select>
+          <button class="btn btn-sm" onclick="shuffleQuizQuestions()">🔀 Đảo câu hỏi</button>
+          <button class="btn btn-sm btn-purple" onclick="retryWrongQuestions()">🎯 Làm lại câu sai</button>
+          <button class="btn btn-sm" onclick="resetQuiz()">↺ Reset</button>
+        </div>
+
+        <div class="quiz-layout">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <span class="tag tag-cyan" id="quizNumBadge">Câu 1 / 40</span>
+              <span style="font-size:13px; font-weight:700; color:var(--green);" id="quizScoreLive">Đúng: 0 / 0</span>
+            </div>
+            <div style="font-size:15.5px; font-weight:700; line-height:1.55; white-space:pre-line;" id="quizQuestionText"></div>
+            <div class="quiz-options" id="quizOptions"></div>
+            <div class="quiz-explain" id="quizExplain"></div>
+            <div style="display:flex; justify-content:space-between; margin-top:16px;">
+              <button class="btn btn-sm" onclick="prevQuiz()">← Câu trước</button>
+              <button class="btn btn-primary btn-sm" onclick="nextQuiz()">Câu tiếp theo →</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="font-weight:700; font-size:14px; margin-bottom:4px;">Bảng chọn nhanh (1–40)</div>
+            <div style="font-size:12px; color:var(--text-secondary);">Xanh: Đúng • Đỏ: Sai</div>
+            <div class="q-grid" id="quizGrid"></div>
+            <div id="quizSummaryBox" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-light); font-size:13px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           TAB 5: 10 BẪY ĐỀ THI & VẤN ĐÁP NHANH
+           ==================================================================== -->
+      <section id="tab-traps" class="module-section">
+        <div class="page-header">
+          <h2>⚠️ 10 Bẫy đề thi kinh điển &amp; Vấn đáp nhanh</h2>
+          <p>So sánh trực quan code SAI (đỏ) vs ĐÚNG (xanh) và 2 câu hỏi vấn đáp chốt kiến thức Bài 4.</p>
+        </div>
+
+        <h3 style="margin-bottom:12px; font-size:17px;">🔥 10 Bẫy kinh điển Bài 4</h3>
+        <div class="trap-grid" id="trapsContainer"></div>
+
+        <h3 style="margin-bottom:12px; font-size:17px;">🎤 Vấn đáp nhanh cuối bài (Bấm để xem đáp án)</h3>
+        <div class="qa-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <strong>Câu 1: Hai hàm <code class="inline-code">sum(int a, int b)</code> khác nhau kiểu trả về (<code class="inline-code">int</code> vs <code class="inline-code">double</code>) có phải Overloading hợp lệ không?</strong>
+            <button class="btn btn-sm btn-purple" onclick="toggleQA('qa1')">Xem / Ẩn đáp án</button>
+          </div>
+          <pre class="code-block" style="margin-top:10px;">public static int sum(int a, int b) { return a + b; }
+public static double sum(int a, int b) { return a + b; }</pre>
+          <div class="qa-answer" id="qa1">
+            <p><strong>• Kết luận:</strong> <strong>KHÔNG</strong> phải Overloading hợp lệ — trình biên dịch sẽ báo <strong>Compilation Error</strong> (duplicate method)!</p>
+            <p><strong>• Giải thích:</strong> Quy tắc Overloading trong Java bắt buộc các phương thức cùng tên phải khác nhau về <strong>danh sách tham số</strong> (khác số lượng tham số hoặc khác kiểu dữ liệu tham số). Trình biên dịch không dựa vào kiểu trả về để phân biệt phương thức nạp chồng.</p>
+          </div>
+        </div>
+
+        <div class="qa-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <strong>Câu 2: Viết 1 dòng lệnh dùng <code class="inline-code">Random rnd = new Random();</code> để sinh số nguyên ngẫu nhiên trong đoạn <code class="inline-code">[-10, 10]</code>?</strong>
+            <button class="btn btn-sm btn-purple" onclick="toggleQA('qa2')">Xem / Ẩn đáp án</button>
+          </div>
+          <div class="qa-answer" id="qa2">
+            <p><strong>• Dòng lệnh chuẩn:</strong> <code class="inline-code">int num = rnd.nextInt(21) - 10;</code></p>
+            <p><strong>• Giải thích:</strong> Đoạn <code class="inline-code">[-10, 10]</code> có tổng cộng <code class="inline-code">10 - (-10) + 1 = 21</code> số nguyên. Hàm <code class="inline-code">rnd.nextInt(21)</code> sinh số nguyên trong <code class="inline-code">[0, 20]</code>; sau đó trừ đi <code class="inline-code">10</code> sẽ dịch chuyển đúng về đoạn <code class="inline-code">[-10, 10]</code>.</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav">
+    <button class="mobile-nav-btn active" data-tab="overview" onclick="switchTab('overview')"><span>🗺️</span><span>Tổng quan</span></button>
+    <button class="mobile-nav-btn" data-tab="labs" onclick="switchTab('labs')"><span>🧪</span><span>Lab (6)</span></button>
+    <button class="mobile-nav-btn" data-tab="flashcards" onclick="switchTab('flashcards')"><span>🗂️</span><span>Thẻ 24</span></button>
+    <button class="mobile-nav-btn" data-tab="quiz" onclick="switchTab('quiz')"><span>📝</span><span>Quiz 40</span></button>
+    <button class="mobile-nav-btn" data-tab="traps" onclick="switchTab('traps')"><span>⚠️</span><span>Bẫy thi</span></button>
+  </nav>
+
+  <script>
+    /* ==========================================================================
+       1. DATA: 8 OVERVIEW TOPICS, 24 FLASHCARDS, 40 QUIZ QUESTIONS, 10 TRAPS
+       ========================================================================== */
+    const OVERVIEW_TOPICS = [
+      {
+        id: 'o1', num: '1', title: 'Ôn tập API: Scanner & Bẫy bộ đệm (Input Buffer)',
+        sub: 'next() vs nextLine() • Xả đệm • hasNextInt() • CodeCrunch',
+        points: [
+          '<strong>sc.next()</strong> chỉ đọc 1 từ (token) đến khoảng trắng và để lại phần còn lại (kể cả <code class="inline-code">\\n</code>) trong bộ đệm. <strong>sc.nextLine()</strong> đọc cả dòng đến <code class="inline-code">\\n</code> và tiêu thụ luôn <code class="inline-code">\\n</code>.',
+          '<strong>Bẫy trôi lệnh:</strong> Gọi <code class="inline-code">sc.nextLine()</code> ngay sau <code class="inline-code">sc.next()</code> sẽ hốt phần thừa còn kẹt trong bộ đệm. Phải thêm 1 lệnh <code class="inline-code">sc.nextLine();</code> trung gian để xả đệm.',
+          '<strong>Đọc liên tục:</strong> <code class="inline-code">while (sc.hasNextInt())</code> kết thúc bằng <strong>Ctrl+Z</strong> (Windows) hoặc <strong>Ctrl+D</strong> (Linux/Mac). Lưu ý CodeCrunch chỉ tạo tối đa <strong>1 đối tượng Scanner</strong>.'
+        ]
+      },
+      {
+        id: 'o2', num: '2', title: 'Ôn tập API: String & Bẫy == vs equals()',
+        sub: 'substring(5, 8) • indexOf() • Nhập từ bàn phím tạo object Heap',
+        points: [
+          '<strong>Chỉ số (index từ 0):</strong> <code class="inline-code">text.substring(5, 8)</code> cắt từ vị trí 5 đến 7 (không gồm 8). <code class="inline-code">indexOf("in")</code> trả về vị trí đầu tiên tìm thấy.',
+          '<strong>Bẫy == vs equals():</strong> Dữ liệu đọc từ bàn phím (<code class="inline-code">sc.nextLine()</code>) luôn tạo ra đối tượng String mới trên <strong>Heap</strong> → <code class="inline-code">str1 == str2</code> trả về <strong>false</strong> (khác địa chỉ), còn <code class="inline-code">str1.equals(str2)</code> trả về <strong>true</strong> (cùng nội dung).'
+        ]
+      },
+      {
+        id: 'o3', num: '3', title: 'Modifiers & Class Method (static) vs Instance Method',
+        sub: 'Access vs Non-access • Passing a message to an object',
+        points: [
+          '<strong>Access-control modifiers:</strong> <code class="inline-code">public, private, protected, (default)</code>. <strong>Non-access modifiers:</strong> <code class="inline-code">static, final, abstract,...</code>.',
+          '<strong>Class Method (static):</strong> Thuộc về lớp, gọi qua <code class="inline-code">ClassName.method()</code> (VD: toàn bộ lớp <code class="inline-code">Math</code>, <code class="inline-code">String.valueOf()</code>).',
+          '<strong>Instance Method (non-static):</strong> Thuộc về từng đối tượng cụ thể, phải tạo object trước rồi gọi qua biến đối tượng (VD: <code class="inline-code">sc.nextInt()</code>, <code class="inline-code">str.toUpperCase()</code>) — gọi là <em>"passing a message to an object"</em>.'
+        ]
+      },
+      {
+        id: 'o4', num: '4', title: 'Constructors & Overloading (Nạp chồng)',
+        sub: 'Từ khóa new • Ngoại lệ String Literal • Khác danh sách tham số',
+        points: [
+          '<strong>Constructor:</strong> Phương thức đặc biệt dùng với từ khóa <code class="inline-code">new</code> để khởi tạo đối tượng (VD: <code class="inline-code">new Scanner(System.in)</code>). Ngoại lệ duy nhất là String Literal (<code class="inline-code">String s = "Hello";</code>).',
+          '<strong>Overloading:</strong> Nhiều phương thức/constructor cùng tên trong cùng một lớp nhưng <strong>khác danh sách tham số</strong> (số lượng hoặc kiểu dữ liệu). Không phân biệt bằng kiểu trả về! VD: <code class="inline-code">Math.abs()</code>, <code class="inline-code">substring()</code>, <code class="inline-code">Point()</code>.'
+        ]
+      },
+      {
+        id: 'o5', num: '5', title: 'Lớp DecimalFormat (java.text.DecimalFormat)',
+        sub: 'Pattern 0 vs # vs % • Không thay đổi biến gốc',
+        points: [
+          '<strong>Ký hiệu mẫu:</strong> <code class="inline-code">0</code> bắt buộc hiện chữ số (thiếu điền 0); <code class="inline-code">#</code> ẩn số 0 thừa; <code class="inline-code">%</code> nhân 100 và thêm dấu %.',
+          '<strong>Ví dụ với 12.3:</strong> <code class="inline-code">"0.000"</code> → <code class="inline-code">"12.300"</code> | <code class="inline-code">"#.###"</code> → <code class="inline-code">"12.3"</code> | <code class="inline-code">"0.00%"</code> → <code class="inline-code">"1230.00%"</code>.',
+          '<strong>Lưu ý:</strong> <code class="inline-code">df.format(x)</code> chỉ trả về chuỗi hiển thị, <strong>không làm thay đổi</strong> giá trị gốc của biến <code class="inline-code">x</code>.'
+        ]
+      },
+      {
+        id: 'o6', num: '6', title: 'Lớp Random (java.util.Random)',
+        sub: 'Random() vs Random(long seed) • Công thức [min, max]',
+        points: [
+          '<strong>2 Constructor:</strong> <code class="inline-code">new Random()</code> sinh dãy khác nhau mỗi lần chạy; <code class="inline-code">new Random(long seed)</code> sinh dãy cố định để tái lập kết quả/debug.',
+          '<strong>nextInt(n):</strong> Trả về số nguyên trong <code class="inline-code">[0, n - 1]</code> (0 inclusive, n exclusive).',
+          '<strong>Công thức đoạn [min, max]:</strong> <code class="inline-code">rnd.nextInt(max - min + 1) + min</code> hoặc <code class="inline-code">(int)(Math.random() * (max - min + 1)) + min</code>.'
+        ]
+      },
+      {
+        id: 'o7', num: '7', title: 'Wrapper Classes & Lớp Point (java.awt.Point)',
+        sub: 'int↔Integer • char↔Character • pt.x vs pt.getX() • NPE',
+        points: [
+          '<strong>Wrapper Classes:</strong> Phiên bản đối tượng của 8 kiểu nguyên thủy. Đặc biệt chú ý: <code class="inline-code">int ↔ Integer</code> và <code class="inline-code">char ↔ Character</code>. Chuyển đổi: <code class="inline-code">Integer.valueOf("28")</code>, <code class="inline-code">Integer.parseInt("28")</code>, <code class="inline-code">Integer.toString(567)</code>.',
+          '<strong>Lớp Point:</strong> Thuộc tính <code class="inline-code">pt.x, pt.y</code> kiểu <code class="inline-code">int</code>, nhưng <code class="inline-code">pt.getX(), pt.getY()</code> trả về <code class="inline-code">double</code> (VD: 12.0). In <code class="inline-code">println(pt)</code> tự gọi <code class="inline-code">pt.toString()</code>.',
+          '<strong>Lỗi khởi tạo:</strong> <code class="inline-code">Point pt; pt.setLocation(12,10);</code> → <strong>Compilation Error</strong>; còn <code class="inline-code">Point pt = null;</code> → <strong>Runtime Error (NullPointerException)</strong>.'
+        ]
+      },
+      {
+        id: 'o8', num: '8', title: 'Trừu tượng hóa & Che giấu thông tin (Abstraction & Information Hiding)',
+        sub: 'Procedural Abstraction • Data Abstraction • ADT',
+        points: [
+          '<strong>Procedural Abstraction:</strong> Chỉ cần biết phương thức làm cái gì (<em>What</em>: tham số, kết quả trả về) mà không cần biết bên trong cài đặt thế nào (<em>How</em>).',
+          '<strong>Data Abstraction:</strong> Tập trung vào các thao tác được phép trên dữ liệu, tách biệt khỏi cách lưu trữ bên dưới (nền tảng ADT).',
+          '<strong>Information Hiding:</strong> Giấu chi tiết cài đặt phức tạp, chỉ lộ giao diện (interface) sạch sẽ cho người dùng.'
+        ]
+      }
+    ];
+
+    const FLASHCARDS = [
+      { id: 1, cat: 'Scanner & String', q: 'Sự khác biệt cốt lõi giữa sc.next() và sc.nextLine()?', a: 'sc.next() chỉ đọc 1 từ (token) đến khoảng trắng và để lại phần thừa (gồm \\n) trong bộ đệm. sc.nextLine() đọc cả dòng đến \\n và tiêu thụ luôn \\n.' },
+      { id: 2, cat: 'Scanner & String', q: 'Tại sao nhập "Wilson Wee" rồi gọi sc.next() sau đó sc.nextLine() lại ra " Wee"?', a: 'Do bẫy trôi lệnh: sc.next() chỉ lấy "Wilson", để lại " Wee\\n" trong bộ đệm. Lệnh sc.nextLine() ngay sau đó hốt luôn phần " Wee" thừa này.' },
+      { id: 3, cat: 'Scanner & String', q: 'Tổ hợp phím kết thúc vòng lặp while (sc.hasNextInt()) trên Windows và Linux/Mac?', a: 'Windows: Ctrl+Z | Linux/Mac: Ctrl+D.' },
+      { id: 4, cat: 'Scanner & String', q: 'Tại sao đọc 2 chuỗi giống hệt nhau từ sc.nextLine() mà (str1 == str2) vẫn là false?', a: 'Vì dữ liệu nhập từ bàn phím luôn tạo đối tượng String mới trên vùng nhớ Heap nên 2 biến có địa chỉ khác nhau. Phải dùng str1.equals(str2).' },
+      { id: 5, cat: 'Scanner & String', q: 'Lưu ý quan trọng khi dùng lớp Scanner trên hệ thống chấm bài CodeCrunch?', a: 'Chỉ được tạo tối đa 1 đối tượng Scanner duy nhất (Scanner sc = new Scanner(System.in);) dùng chung cho cả chương trình.' },
+      { id: 6, cat: 'OOP Core', q: 'Phân biệt Access-control modifiers và Non-access modifiers?', a: '• Access-control: public, private, protected, (default).\n• Non-access: static, final, abstract,...' },
+      { id: 7, cat: 'OOP Core', q: 'Sự khác biệt giữa Class Method (static) và Instance Method (non-static)?', a: '• Class Method: Thuộc về lớp, gọi qua ClassName.method() (VD: Math.pow()).\n• Instance Method: Thuộc về đối tượng cụ thể, phải tạo object trước (VD: sc.nextInt()).' },
+      { id: 8, cat: 'OOP Core', q: 'Trong Java API, lớp nào toàn bộ là Class Method, lớp nào toàn bộ là Instance Method?', a: '• Toàn bộ Math là Class Method (static).\n• Toàn bộ Scanner là Instance Method.\n• String có cả hai (VD: valueOf là static, trim/length là instance).' },
+      { id: 9, cat: 'OOP Core', q: 'Cụm từ "passing a message to an object" trong OOP có nghĩa là gì?', a: 'Chỉ hành động gọi một phương thức thực thể (instance method) trên một đối tượng cụ thể.' },
+      { id: 10, cat: 'OOP Core', q: 'Constructor là gì? Ngoại lệ duy nhất không cần dùng từ khóa new khi tạo đối tượng?', a: 'Constructor là phương thức đặc biệt đi kèm từ khóa new để khởi tạo đối tượng. Ngoại lệ duy nhất: String Literal (String s = "Hello";).' },
+      { id: 11, cat: 'OOP Core', q: 'Điều kiện bắt buộc để Overloading (Nạp chồng) hợp lệ trong Java?', a: 'Các phương thức/constructor cùng tên trong cùng một lớp phải KHÁC nhau về danh sách tham số (số lượng hoặc kiểu dữ liệu). Chỉ khác kiểu trả về sẽ bị Compilation Error!' },
+      { id: 12, cat: 'DecimalFormat & Random', q: 'Phân biệt ký hiệu 0, # và % trong lớp DecimalFormat?', a: '• 0: Bắt buộc hiện chữ số (thiếu điền 0).\n• #: Ẩn số 0 thừa.\n• %: Nhân giá trị với 100 và thêm dấu %.' },
+      { id: 13, cat: 'DecimalFormat & Random', q: 'Kết quả của df.format(12.3) với 3 mẫu "0.000", "#.###" và "0.00%"?', a: '• "0.000" → "12.300"\n• "#.###" → "12.3"\n• "0.00%" → "1230.00%"\n(Và biến gốc 12.3 không hề thay đổi!)' },
+      { id: 14, cat: 'DecimalFormat & Random', q: 'Khác biệt giữa new Random() và new Random(long seed)?', a: 'new Random() sinh dãy số khác nhau mỗi lần chạy. new Random(seed) dùng hạt giống cố định nên sinh cùng một dãy số giống hệt nhau ở mọi lần chạy.' },
+      { id: 15, cat: 'DecimalFormat & Random', q: 'Công thức chuẩn sinh số nguyên ngẫu nhiên trong đoạn [min, max]?', a: '• Dùng Random: rnd.nextInt(max - min + 1) + min\n• Dùng Math.random(): (int)(Math.random() * (max - min + 1)) + min' },
+      { id: 16, cat: 'DecimalFormat & Random', q: 'Miền giá trị trả về của Math.random() và rnd.nextInt(n)?', a: '• Math.random(): số thực double trong [0.0, 1.0).\n• rnd.nextInt(n): số nguyên int trong [0, n - 1].' },
+      { id: 17, cat: 'Wrapper & Point', q: 'Hai kiểu nguyên thủy nào có tên Wrapper Class viết ĐẦY ĐỦ (dễ nhầm nhất)?', a: 'int ↔ Integer và char ↔ Character (6 kiểu còn lại chỉ viết hoa chữ cái đầu: Byte, Short, Long, Float, Double, Boolean).' },
+      { id: 18, cat: 'Wrapper & Point', q: 'Cách chuyển chuỗi "28" sang int và số 567 sang String bằng Wrapper Class?', a: '• String → int: Integer.valueOf("28") hoặc Integer.parseInt("28")\n• int → String: Integer.toString(567).' },
+      { id: 19, cat: 'Wrapper & Point', q: 'Bẫy kiểu dữ liệu giữa thuộc tính pt.x và phương thức pt.getX() của lớp Point?', a: 'Thuộc tính pt.x và pt.y có kiểu int, nhưng phương thức pt.getX() và pt.getY() lại trả về kiểu double (VD: 12.0).' },
+      { id: 20, cat: 'Wrapper & Point', q: 'Khác biệt lỗi giữa (1) Point pt; pt.setLocation(12,10); và (2) Point pt = null; pt.setLocation(12,10);?', a: '(1) Gây Compilation Error (biến chưa khởi tạo).\n(2) Biên dịch OK nhưng nổ Runtime Error (NullPointerException) khi chạy.' },
+      { id: 21, cat: 'Wrapper & Point', q: 'Khi chạy System.out.println(pt); với Point pt = new Point(12, -7);, màn hình in ra gì?', a: 'Java tự động gọi ngầm pt.toString() và in ra: java.awt.Point[x=12,y=-7].' },
+      { id: 22, cat: 'Abstraction', q: 'Procedural Abstraction (Trừu tượng hóa thủ tục) là gì?', a: 'Chỉ cần mô tả phương thức làm cái gì (What: tham số, kết quả trả về) mà không cần quan tâm bên trong cài đặt thuật toán thế nào (How).' },
+      { id: 23, cat: 'Abstraction', q: 'Data Abstraction (Trừu tượng hóa dữ liệu) là gì?', a: 'Tập trung vào các thao tác nào được phép thực hiện trên dữ liệu, tách biệt khỏi cách dữ liệu đó được lưu trữ bên dưới (nền tảng cho ADT).' },
+      { id: 24, cat: 'Abstraction', q: 'Nguyên lý Information Hiding (Che giấu thông tin) có mục đích gì?', a: 'Che giấu chi tiết cài đặt phức tạp bên trong, chỉ cung cấp giao diện (interface) sạch sẽ và an toàn cho người dùng tương tác.' }
+    ];
+
+    const QUIZ_DATA = [
+      { id: 1, q: 'Trong Java, giả sử người dùng nhập chuỗi "Wilson Wee" rồi nhấn Enter. Đoạn mã sau sẽ in ra kết quả gì?\nString s1 = sc.next();\nString s2 = sc.nextLine();\nSystem.out.println("[" + s1 + "][" + s2 + "]");', opts: ['[Wilson][Wee]', '[Wilson][ Wee]', '[Wilson Wee][]', 'Chương trình dừng lại ở dòng s2 để chờ người dùng nhập dòng mới.'], ans: 1, exp: 'sc.next() chỉ lấy "Wilson", để lại " Wee\\n" trong bộ đệm; sc.nextLine() đọc ngay phần " Wee" còn sót lại.' },
+      { id: 2, q: 'Tại sao khi đọc 2 chuỗi giống hệt nhau từ bàn phím bằng sc.nextLine() vào biến str1 và str2, biểu thức (str1 == str2) lại trả về false?', opts: ['Vì sc.nextLine() tự động thêm ký tự xuống dòng \\n vào cuối mỗi chuỗi khác nhau.', 'Vì toán tử == không thể áp dụng cho kiểu dữ liệu String trong Java.', 'Vì dữ liệu đọc từ bàn phím luôn tạo ra đối tượng String mới trên vùng nhớ Heap nên str1 và str2 có địa chỉ tham chiếu khác nhau.', 'Vì hai chuỗi được lưu ở hai vùng nhớ Stack độc lập nhau.'], ans: 2, exp: 'Dữ liệu nhập từ bàn phím luôn cấp phát đối tượng String mới trên Heap nên địa chỉ khác nhau (== trả về false).' },
+      { id: 3, q: 'Để kết thúc vòng lặp đọc số nguyên liên tục while (sc.hasNextInt()) trên giao diện dòng lệnh, tổ hợp phím nào dùng để báo hiệu kết thúc đầu vào (EOF) lần lượt trên Windows và Linux/Mac?', opts: ['Windows: Ctrl+Z | Linux/Mac: Ctrl+D', 'Windows: Ctrl+D | Linux/Mac: Ctrl+Z', 'Windows: Ctrl+C | Linux/Mac: Ctrl+X', 'Cả hai hệ điều hành đều dùng tổ hợp Ctrl+E.'], ans: 0, exp: 'Tổ hợp phím EOF chuẩn là Ctrl+Z trên Windows và Ctrl+D trên Linux/macOS.' },
+      { id: 4, q: 'Nhóm từ khóa nào sau đây chỉ bao gồm các Access-control modifiers (từ khóa kiểm soát truy cập) trong Java?', opts: ['public, private, static', 'public, final, abstract', 'public, private, protected', 'private, protected, static'], ans: 2, exp: 'public, private, protected là các access-control modifiers; static, final, abstract là non-access modifiers.' },
+      { id: 5, q: 'Trong các lời gọi phương thức sau đây đối với các lớp chuẩn của Java API, lời gọi nào gây ra lỗi biên dịch (Compilation Error)?', opts: ['Math.pow(3.5, 2.2)', 'String.valueOf(123)', 'Scanner.nextInt()', '"hello".toUpperCase()'], ans: 2, exp: 'nextInt() là instance method của Scanner nên bắt buộc phải gọi qua đối tượng (sc.nextInt()), không được gọi qua tên lớp.' },
+      { id: 6, q: 'Trong cùng một lớp, lập trình viên định nghĩa 2 phương thức sau:\npublic static int sum(int a, int b) { return a + b; }\npublic static double sum(int a, int b) { return a + b; }\nNhận định nào sau đây là ĐÚNG về đoạn mã trên?', opts: ['Đây là Overloading (nạp chồng) hợp lệ vì hai phương thức có kiểu trả về khác nhau.', 'Gây ra Compilation Error vì Overloading bắt buộc phải khác nhau về danh sách tham số (số lượng hoặc kiểu dữ liệu), không phân biệt dựa vào kiểu trả về.', 'Biên dịch thành công nhưng sẽ gây Runtime Error khi gọi hàm sum(2, 3).', 'Đây là Overriding (ghi đè) phương thức hợp lệ.'], ans: 1, exp: 'Overloading chỉ dựa vào danh sách tham số (số lượng hoặc kiểu dữ liệu), không phân biệt bằng kiểu trả về.' },
+      { id: 7, q: 'Cho lệnh DecimalFormat df = new DecimalFormat("#.###"); và double x = 12.3; Sau khi thực thi String res = df.format(x);, giá trị của res và giá trị gốc của x lần lượt là gì?', opts: ['res = "12.3" và x không đổi (12.3)', 'res = "12.300" và x không đổi (12.3)', 'res = "12.300" và x đổi thành 12.300', 'res = "12.3" và x bị chuyển sang kiểu String.'], ans: 0, exp: 'Ký hiệu # ẩn số 0 thừa nên ra "12.3", và df.format(x) không làm thay đổi biến gốc x.' },
+      { id: 8, q: 'Với DecimalFormat df = new DecimalFormat("0.00%");, kết quả của df.format(12.3) là chuỗi nào sau đây?', opts: ['"12.30%"', '"0.12%"', '"1230.00%"', '"12.3%"'], ans: 2, exp: 'Ký hiệu % nhân giá trị với 100 (12.3 × 100 = 1230) rồi định dạng 2 chữ số thập phân và thêm % → "1230.00%".' },
+      { id: 9, q: 'Cho đối tượng Random rnd = new Random(); Biểu thức nào sau đây sinh ra một số nguyên ngẫu nhiên nằm trong đoạn [-10, 10] (bao gồm cả -10 và 10)?', opts: ['rnd.nextInt(20) - 10', 'rnd.nextInt(21) - 10', 'rnd.nextInt(10) - 10', 'rnd.nextInt(21) + 10'], ans: 1, exp: 'Đoạn [-10, 10] có 10 - (-10) + 1 = 21 giá trị, nên dùng rnd.nextInt(21) - 10.' },
+      { id: 10, q: 'Sự khác biệt giữa hai cách khởi tạo new Random() và new Random(12345L) là gì?', opts: ['new Random(12345L) chỉ sinh ra các số nguyên nhỏ hơn 12345.', 'new Random() sinh số thực còn new Random(12345L) sinh số nguyên.', 'new Random(12345L) dùng hạt giống (seed) cố định nên sẽ sinh ra cùng một dãy số giống hệt nhau ở mọi lần chạy.', 'new Random(12345L) có tốc độ chạy nhanh gấp đôi new Random().'], ans: 2, exp: 'Truyền seed cố định giúp tái lập chính xác cùng một dãy số giả ngẫu nhiên ở mọi lần chạy.' },
+      { id: 11, q: 'Cặp tên Wrapper Class nào sau đây tương ứng ĐÚNG với hai kiểu nguyên thủy int và char trong Java?', opts: ['Int và Char', 'Integer và Character', 'Integer và Char', 'Int và Character'], ans: 1, exp: 'Wrapper Class của int là Integer và của char là Character.' },
+      { id: 12, q: 'Xét lớp java.awt.Point với lệnh Point pt = new Point(12, 10); Phát biểu nào sau đây là ĐÚNG?', opts: ['Thuộc tính pt.x có kiểu double và phương thức pt.getX() trả về kiểu int.', 'Cả pt.x và pt.getX() đều có kiểu int.', 'Thuộc tính pt.x có kiểu int, nhưng phương thức pt.getX() lại trả về kiểu double (12.0).', 'Không thể truy cập trực tiếp pt.x vì nó là thuộc tính private.'], ans: 2, exp: 'Trong java.awt.Point, field x, y có kiểu int nhưng getX(), getY() kế thừa từ Point2D nên trả về double.' },
+      { id: 13, q: 'Xét hai đoạn mã độc lập:\nĐoạn 1: Point pt; pt.setLocation(12, 10);\nĐoạn 2: Point pt = null; pt.setLocation(12, 10);\nĐiều gì sẽ xảy ra với Đoạn 1 và Đoạn 2?', opts: ['Đoạn 1 gây Compilation Error (biến chưa khởi tạo); Đoạn 2 biên dịch thành công nhưng nổ Runtime Error (NullPointerException) khi chạy.', 'Cả hai đoạn đều gây Compilation Error.', 'Cả hai đoạn đều biên dịch thành công và cùng gây NullPointerException lúc chạy.', 'Đoạn 1 tự động tạo đối tượng Point(0, 0), Đoạn 2 gây lỗi biên dịch.'], ans: 0, exp: 'Biến cục bộ chưa khởi tạo gây lỗi biên dịch; biến gán null qua được biên dịch nhưng nổ NullPointerException lúc chạy.' },
+      { id: 14, q: 'Khái niệm nào mô tả việc người dùng chỉ cần biết một phương thức làm cái gì (nhận tham số gì, trả về gì) mà không cần quan tâm thuật toán bên trong được cài đặt ra sao?', opts: ['Procedural Abstraction (Trừu tượng hóa thủ tục)', 'Overloading (Nạp chồng)', 'Inheritance (Kế thừa)', 'Polymorphism (Đa hình)'], ans: 0, exp: 'Procedural Abstraction tách biệt mục đích (What) khỏi chi tiết cài đặt (How) của phương thức.' },
+      { id: 15, q: 'Trong mô hình lập trình thủ tục (Procedural/Imperative như C), nhược điểm lớn nhất về mặt dữ liệu khi mô hình hóa tài khoản ngân hàng (BankAcct) bằng struct là gì?', opts: ['Không thể tạo nhiều hơn một biến struct BankAcct trong cùng chương trình.', 'Dữ liệu và hàm bị tách rời nhau, dữ liệu được truy cập công khai nên dễ bị thay đổi trái phép hoặc thiếu kiểm soát.', 'Tốc độ thực thi chậm hơn nhiều so với ngôn ngữ hướng đối tượng.', 'Không hỗ trợ kiểu dữ liệu số thực double cho số dư.'], ans: 1, exp: 'Lập trình thủ tục tách rời dữ liệu và hàm, thiếu cơ chế đóng gói bảo vệ dữ liệu.' },
+      { id: 16, q: 'Đâu là 4 tính chất nền tảng cốt lõi của Lập trình hướng đối tượng (OOP)?', opts: ['Overloading, Overriding, Abstraction, Encapsulation', 'Compilation, Execution, Inheritance, Polymorphism', 'Encapsulation, Inheritance, Abstraction, Polymorphism', 'Accessors, Mutators, Constructors, Modifiers'], ans: 2, exp: '4 trụ cột của OOP: Đóng gói (Encapsulation), Kế thừa (Inheritance), Trừu tượng (Abstraction), Đa hình (Polymorphism).' },
+      { id: 17, q: 'So sánh giữa lập trình hướng đối tượng (OOP) và lập trình thủ tục (Procedural), nhận định nào sau đây là nhược điểm của OOP?', opts: ['Khó bảo trì và khó mở rộng khi dự án lớn dần.', 'Khó mô hình hóa các đối tượng trong thế giới thực.', 'Thực thi kém hiệu quả hơn một chút, mã nguồn dài hơn và tốn chi phí thiết kế ban đầu cao hơn.', 'Không thể che giấu thông tin dữ liệu bên trong đối tượng.'], ans: 2, exp: 'OOP giúp dễ bảo trì/mở rộng nhưng đánh đổi bằng mã nguồn dài hơn và chi phí thiết kế ban đầu cao hơn.' },
+      { id: 18, q: 'Trong kiến trúc OOP (User Mode và Designer Mode), sự khác biệt giữa Service Class (như BankAcct, MyBall) và Client/Driver Class (như TestBankAcct) là gì?', opts: ['Service Class là khuôn mẫu cung cấp thuộc tính và phương thức (không có hàm main), còn Client Class chứa hàm main() để khởi tạo và sử dụng dịch vụ từ Service Class.', 'Service Class bắt buộc phải chứa hàm main(), còn Client Class không có hàm main().', 'Service Class chỉ chứa các phương thức static, còn Client Class chỉ chứa các thuộc tính private.', 'Client Class không thể phụ thuộc vào nhiều hơn một Service Class cùng lúc.'], ans: 0, exp: 'Service Class định nghĩa đối tượng và dịch vụ; Client/Driver Class chứa main() để chạy thử và gọi dịch vụ.' },
+      { id: 19, q: 'Nếu bạn viết cả Service Class (BankAcct) và Client Class (TestBankAcct) vào chung một file .java duy nhất, quy tắc nào bắt buộc phải tuân thủ?', opts: ['Cả hai lớp đều phải khai báo từ khóa public.', 'Chỉ được có tối đa 1 lớp public trong file, và tên file .java phải trùng khớp với tên lớp public đó.', 'Tên file .java phải đặt theo tên của Service Class.', 'Java nghiêm cấm đặt 2 lớp trong cùng một file .java.'], ans: 1, exp: 'Một file .java chỉ có tối đa 1 public class và tên file phải trùng khớp hoàn toàn với tên lớp public đó.' },
+      { id: 20, q: 'Quy tắc nào sau đây là ĐÚNG về Default Constructor (hàm khởi tạo mặc định không tham số) do trình biên dịch Java tự động tạo ra?', opts: ['Trình biên dịch luôn luôn tự động tạo Default Constructor cho mọi lớp, bất kể lập trình viên đã viết constructor khác hay chưa.', 'Trình biên dịch chỉ tự động tạo Default Constructor nếu lập trình viên không viết bất kỳ constructor nào trong lớp; khi đó thuộc tính số được gán 0 và thuộc tính đối tượng được gán null.', 'Default Constructor tự động khởi tạo mọi thuộc tính kiểu String thành chuỗi rỗng "".', 'Default Constructor bắt buộc phải có kiểu trả về là void.'], ans: 1, exp: 'Nếu bạn đã tự viết bất kỳ constructor nào, Java sẽ KHÔNG tự tạo default constructor nữa.' },
+      { id: 21, q: 'Xét phạm vi truy cập (Accessibilities) của 4 mức visibility trong Java: public, protected, default (không ghi gì), private. Mức nào cho phép truy cập từ các lớp trong cùng package và các lớp con (child classes)?', opts: ['private', 'default (package-private)', 'protected', 'public'], ans: 2, exp: 'protected cho phép truy cập trong cùng package và từ các lớp con (kể cả khác package).' },
+      { id: 22, q: 'Trong lớp BankAcct, thuộc tính balance được khai báo là private double balance;. Nếu trong hàm main() của lớp TestBankAcct ta viết ba1.balance += 1000;, điều gì sẽ xảy ra?', opts: ['Xảy ra Compilation Error (balance has private access in BankAcct).', 'Biên dịch thành công nhưng ném ra Runtime Error khi chạy.', 'Thực thi bình thường vì TestBankAcct nằm cùng thư mục với BankAcct.', 'Giá trị balance không thay đổi và chương trình không báo lỗi.'], ans: 0, exp: 'Thuộc tính private chỉ có thể truy cập bên trong chính lớp khai báo nó.' },
+      { id: 23, q: 'Theo nguyên lý thiết kế lớp (Encapsulation & Information Hiding), phát biểu nào sau đây là hướng dẫn chuẩn xác?', opts: ['Tất cả thuộc tính nên là public để dễ truy xuất, còn phương thức nên là private.', 'Thuộc tính thường nên là private để che giấu dữ liệu; phương thức thường là public để người dùng tương tác (trừ các phương thức hỗ trợ nội bộ thì để private).', 'Mọi thuộc tính và phương thức đều phải để mức default.', 'Không bao giờ có ngoại lệ nào cho việc để thuộc tính là public trong Java API.'], ans: 1, exp: 'Đóng gói chuẩn: thuộc tính private, phương thức giao tiếp public.' },
+      { id: 24, q: 'Phân biệt Accessor và Mutator trong thiết kế lớp hướng đối tượng:', opts: ['Accessor dùng để sửa giá trị thuộc tính (thường trả về void); Mutator dùng để lấy giá trị thuộc tính.', 'Accessor (getter) dùng để lấy giá trị thuộc tính (kiểu trả về khớp với thuộc tính); Mutator (setter) dùng để thay đổi giá trị thuộc tính (thường trả về void và có tham số).', 'Cả Accessor và Mutator đều bắt buộc phải là phương thức static.', 'Accessor chỉ dùng cho thuộc tính kiểu số, Mutator chỉ dùng cho thuộc tính kiểu String.'], ans: 1, exp: 'Accessor = Getter (đọc dữ liệu); Mutator = Setter (cập nhật dữ liệu).' },
+      { id: 25, q: 'Trong lớp MyBall, thuộc tính private static int quantity = 0; được dùng để đếm tổng số đối tượng bóng đã tạo. Tại sao quantity phải khai báo là static?', opts: ['Vì nó là thuộc tính của lớp (class attribute), được dùng chung cho tất cả các đối tượng MyBall thay vì mỗi đối tượng giữ một bản sao riêng biệt.', 'Vì từ khóa static giúp giá trị của quantity không bao giờ bị thay đổi.', 'Vì nếu không có static thì constructor không thể thực hiện lệnh quantity++.', 'Vì mọi thuộc tính kiểu int trong Java đều cần từ khóa static.'], ans: 0, exp: 'Thuộc tính static thuộc về lớp và được chia sẻ chung giữa mọi đối tượng.' },
+      { id: 26, q: 'Cho đoạn mã mutator trong lớp MyBall (có thuộc tính private String colour;):\npublic void setColour(String colour) {\n    colour = colour;\n}\nKhi gọi b1.setColour("purple");, điều gì xảy ra?', opts: ['Thuộc tính colour của b1 được đổi thành "purple".', 'Gây ra Compilation Error do trùng tên tham số và thuộc tính.', 'Không có lỗi biên dịch nhưng thuộc tính colour của b1 không hề thay đổi, vì lệnh gán chỉ tự gán tham số colour cho chính nó.', 'Gây ra NullPointerException lúc chạy.'], ans: 2, exp: 'Do biến cục bộ (tham số) che khuất thuộc tính, phải viết this.colour = colour;.' },
+      { id: 27, q: 'Phương thức sau trong lớp MyBall sẽ gây ra lỗi biên dịch:\npublic static int getQuantity() {\n    return this.quantity;\n}\nNguyên nhân cốt lõi của lỗi này là gì?', opts: ['Vì quantity là biến private nên không thể dùng từ khóa this.', 'Vì getQuantity() là phương thức static (thuộc về lớp, không gắn với đối tượng cụ thể nào), nên không thể sử dụng tham chiếu this bên trong nó.', 'Vì kiểu trả về của getQuantity() phải là void.', 'Vì từ khóa this chỉ được dùng trong Constructor.'], ans: 1, exp: 'Phương thức static không thuộc về đối tượng cụ thể nào nên không tồn tại tham chiếu this.' },
+      { id: 28, q: 'Xét cách tái sử dụng mã nguồn giữa các Constructor trong lớp MyBall:\npublic MyBall() {\n    this("yellow", 10.0);\n}\nQuy tắc bắt buộc nào phải tuân thủ khi dùng cú pháp this(...) để gọi một constructor khác?', opts: ['Lệnh this(...) phải nằm ở dòng cuối cùng của constructor.', 'Constructor được gọi phải là constructor private.', 'Lệnh this(...) bắt buộc phải là câu lệnh đầu tiên trong thân constructor.', 'Chỉ được dùng this(...) khi lớp đó không có thuộc tính static.'], ans: 2, exp: 'Lời gọi constructor chaining this(...) bắt buộc phải đứng ở dòng đầu tiên của constructor.' },
+      { id: 29, q: 'Nếu lớp MyBall KHÔNG viết phương thức toString(), khi chạy lệnh System.out.println(myBall1); màn hình sẽ in ra nội dung có dạng như thế nào?', opts: ['[yellow, 10.0]', 'Gây ra Compilation Error vì không thể in trực tiếp một đối tượng.', 'Tên lớp kèm mã định danh đối tượng (Object Identifier - OID), ví dụ: MyBall@471e30.', 'In ra chữ null.'], ans: 2, exp: 'Mặc định Object.toString() trả về ClassName@HexHashCode.' },
+      { id: 30, q: 'Tại sao mọi lớp do lập trình viên tự tạo trong Java (như BankAcct, MyBall) đều tự động có sẵn phương thức toString() và equals() dù ta chưa hề viết chúng?', opts: ['Vì mọi lớp trong Java đều ngầm định là lớp con (subclass) kế thừa từ lớp gốc Object.', 'Vì trình biên dịch tự động copy 2 phương thức này từ lớp String sang.', 'Vì gói java.util tự động chèn chúng vào mọi file .class.', 'Vì phương thức main() tự động sinh ra chúng lúc chạy.'], ans: 0, exp: 'java.lang.Object là lớp cha gốc của mọi lớp trong Java.' },
+      { id: 31, q: 'Khi muốn ghi đè (override) phương thức equals() kế thừa từ lớp Object trong lớp MyBall, phần tiêu đề (header) nào sau đây là ĐÚNG chuẩn để thực sự là Overriding?', opts: ['public boolean equals(MyBall obj)', 'public boolean equals(Object obj)', 'public static boolean equals(Object obj)', 'public int equals(Object obj)'], ans: 1, exp: 'Overriding yêu cầu chữ ký phương thức phải khớp hoàn toàn với Object.equals(Object obj).' },
+      { id: 32, q: 'Nếu trong lớp MyBall bạn viết public boolean equals(MyBall obj) thay vì public boolean equals(Object obj), điều gì thực sự xảy ra về mặt OOP?', opts: ['Gây Compilation Error ngay lập tức.', 'Nó vẫn ghi đè (override) bình thường phương thức equals() của lớp Object.', 'Nó không phải là Overriding mà trở thành Overloading (nạp chồng) phương thức equals() với tham số kiểu MyBall.', 'Nó sẽ tự động so sánh mọi thuộc tính mà không cần ép kiểu.'], ans: 2, exp: 'Khác kiểu tham số (MyBall vs Object) nên trở thành Overloading thay vì Overriding.' },
+      { id: 33, q: 'Trong thân phương thức ghi đè public boolean equals(Object obj) của lớp MyBall, tại sao cần có dòng kiểm tra if (obj instanceof MyBall) và lệnh ép kiểu MyBall ball = (MyBall) obj;?', opts: ['Để đảm bảo an toàn rằng obj thực sự là một đối tượng MyBall trước khi ép kiểu xuống MyBall nhằm gọi được các phương thức getColour() và getRadius().', 'Để tạo ra một bản sao mới của đối tượng obj trong vùng nhớ Heap.', 'Vì từ khóa instanceof dùng để so sánh trực tiếp nội dung của hai chuỗi colour.', 'Để chuyển kiểu trả về của equals() từ Object sang boolean.'], ans: 0, exp: 'Kiểm tra instanceof giúp tránh ClassCastException trước khi downcasting xuống MyBall.' },
+      { id: 34, q: 'Cho đoạn mã với lớp MyBall đã ghi đè đúng phương thức equals():\nMyBall b1 = new MyBall("red", 6.2);\nMyBall b2 = b1;\nMyBall b3 = new MyBall("red", 6.2);\nKết quả của 4 biểu thức (b1 == b2), (b1 == b3), b1.equals(b2), b1.equals(b3) lần lượt là gì?', opts: ['true, true, true, true', 'true, false, true, true', 'false, false, true, true', 'true, false, true, false'], ans: 1, exp: 'b1 và b2 cùng trỏ 1 object (true); b3 là object mới nên b1 == b3 là false; nội dung giống nhau nên cả 2 equals() đều true.' },
+      { id: 35, q: 'Trong thân phương thức equals() của lớp MyBall, tại sao để so sánh màu sắc (kiểu String) ta viết this.getColour().equals(ball.getColour()), còn để so sánh bán kính (kiểu double) ta viết this.getRadius() == ball.getRadius()?', opts: ['Vì double không có phương thức so sánh nào, còn String không dùng được với toán tử == trong bất kỳ trường hợp nào.', 'Vì colour là đối tượng String nên cần .equals() để so sánh nội dung chuỗi, còn radius là kiểu nguyên thủy double nên dùng == để so sánh trực tiếp giá trị số.', 'Vì getColour() là phương thức static còn getRadius() là instance method.', 'Có thể dùng == cho cả hai mà kết quả luôn giống hệt nhau.'], ans: 1, exp: 'So sánh đối tượng dùng .equals(), so sánh kiểu nguyên thủy dùng ==.' },
+      { id: 36, q: 'Trong biểu đồ lớp UML (UML Class Diagram), các ký hiệu mức truy cập +, -, # lần lượt đại diện cho các modifier nào trong Java?', opts: ['+ là public, - là private, # là protected', '+ là public, - là protected, # là private', '+ là static, - là private, # là public', '+ là public, - là default, # là final'], ans: 0, exp: 'Quy ước UML chuẩn: + (public), - (private), # (protected).' },
+      { id: 37, q: 'Trong biểu đồ lớp UML của lớp MyBall, làm thế nào để nhận biết một thuộc tính (như quantity) hoặc một phương thức (như getQuantity()) là thành viên của lớp (static)?', opts: ['Tên của nó được viết IN HOA toàn bộ.', 'Có thêm dấu sao (*) ở phía trước tên.', 'Tên của thuộc tính hoặc phương thức đó được gạch chân (underlined).', 'Nó được đặt trong một ô hình chữ nhật nét đứt riêng biệt.'], ans: 2, exp: 'Trong UML, thành viên static (class attribute / class method) được biểu diễn bằng nét gạch chân.' },
+      { id: 38, q: 'Trong biểu đồ lớp UML, cú pháp chuẩn để biểu diễn một phương thức công khai tên setRadius nhận tham số kiểu double (không trả về gì) và một thuộc tính riêng tư tên radius kiểu double lần lượt là gì?', opts: ['+ setRadius(double newRadius) và - double radius', '+ setRadius(newRadius: double) và - radius: double', '- setRadius(newRadius: double) và + radius: double', '# setRadius(double): void và - radius = double'], ans: 1, exp: 'UML đặt tên trước, dấu hai chấm, rồi mới đến kiểu dữ liệu: ten: kieu.' },
+      { id: 39, q: 'Trong biểu đồ UML, một mũi tên nét đứt (dotted arrow) hướng từ lớp TestBallV2 sang lớp MyBall biểu thị mối quan hệ gì?', opts: ['Mối quan hệ kế thừa (TestBallV2 kế thừa từ MyBall).', 'Mối quan hệ thực thể (TestBallV2 là một đối tượng của MyBall).', 'Mối quan hệ phụ thuộc (dependency): TestBallV2 sử dụng/phụ thuộc vào các dịch vụ do MyBall cung cấp.', 'Mối quan hệ nạp chồng (Overloading) giữa hai lớp.'], ans: 2, exp: 'Mũi tên nét đứt trong UML biểu thị mối quan hệ phụ thuộc (dependency).' },
+      { id: 40, q: 'Trong biểu đồ đối tượng UML (UML Object Diagram), cách biểu diễn đúng cho một đối tượng tên myBall1 thuộc lớp MyBall là gì?', opts: ['MyBall : myBall1 (không gạch chân)', 'myBall1 : MyBall (có gạch chân)', '+ myBall1(MyBall)', 'MyBall -> myBall1'], ans: 1, exp: 'UML Object Diagram viết theo dạng objectName : ClassName và có gạch chân.' }
+    ];
+
+    const EXAM_TRAPS = [
+      { title: '1. Trôi lệnh Scanner (Input Buffer)', tag: 'Scanner', desc: 'Gọi nextLine() ngay sau next() sẽ hốt phần thừa còn kẹt trong bộ đệm.', wrong: '❌ String s1 = sc.next(); String s2 = sc.nextLine();', right: '✅ String s1 = sc.next(); sc.nextLine(); String s2 = sc.nextLine();' },
+      { title: '2. == vs equals() khi nhập phím', tag: 'String', desc: 'sc.nextLine() luôn tạo đối tượng mới trên Heap nên == trả về false.', wrong: '❌ if (str1 == str2)', right: '✅ if (str1.equals(str2))' },
+      { title: '3. Gọi Instance method qua Class name', tag: 'Static', desc: 'Scanner.nextInt() hoặc String.toUpperCase() gây lỗi biên dịch ngay.', wrong: '❌ int n = Scanner.nextInt();', right: '✅ Scanner sc = new Scanner(System.in); int n = sc.nextInt();' },
+      { title: '4. Overloading chỉ khác return type', tag: 'Overloading', desc: 'Trình biên dịch chỉ phân biệt Overloading qua danh sách tham số.', wrong: '❌ int sum(int a,int b) & double sum(int a,int b)', right: '✅ int sum(int a,int b) & double sum(double a,double b)' },
+      { title: '5. DecimalFormat: 0 vs # và %', tag: 'Format', desc: '0 điền số 0 thừa, # ẩn số 0 thừa, % tự nhân giá trị với 100.', wrong: '❌ new DecimalFormat("0.00%").format(12.3) // nghĩ là 12.30%', right: '✅ Kết quả thực tế là "1230.00%" (biến gốc 12.3 không đổi)' },
+      { title: '6. Random.nextInt() thiếu + 1', tag: 'Random', desc: 'nextInt(n) chỉ chạy đến n-1. Đoạn [-10, 10] có 21 số chứ không phải 20.', wrong: '❌ rnd.nextInt(20) - 10 // chỉ ra [-10, 9]', right: '✅ rnd.nextInt(21) - 10 // ra đủ [-10, 10]' },
+      { title: '7. Nhầm Int / Char với Wrapper', tag: 'Wrapper', desc: 'int và char là 2 kiểu duy nhất có Wrapper viết đầy đủ tên.', wrong: '❌ Int x = 5; Char c = \'A\';', right: '✅ Integer x = 5; Character c = \'A\';' },
+      { title: '8. Point: pt.x vs pt.getX()', tag: 'Point', desc: 'Thuộc tính pt.x kiểu int, nhưng hàm pt.getX() trả về double (12.0).', wrong: '❌ int x = pt.getX(); // Compile Error', right: '✅ int x = pt.x;  hoặc  double x = pt.getX();' },
+      { title: '9. Point chưa new vs null', tag: 'NPE', desc: 'Chưa khởi tạo gây lỗi biên dịch; gán null gây NullPointerException lúc chạy.', wrong: '❌ Point pt = null; pt.setLocation(12, 10);', right: '✅ Point pt = new Point(); pt.setLocation(12, 10);' },
+      { title: '10. Tạo nhiều Scanner trên CodeCrunch', tag: 'CodeCrunch', desc: 'Tạo nhiều hơn 1 đối tượng Scanner(System.in) sẽ làm bài nộp bị lỗi.', wrong: '❌ Scanner sc1 = new Scanner(System.in); Scanner sc2 = ...', right: '✅ Chỉ tạo duy nhất 1 Scanner dùng chung cho toàn bộ chương trình' }
+    ];
+
+    /* ==========================================================================
+       2. STATE & LOCALSTORAGE
+       ========================================================================== */
+    const STORAGE_KEY = 'java_lec4_503005_state_v1';
+    let appState = { theme: 'dark', completedTopics: [], fcKnown: [], quizAnswers: {} };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) appState = { ...appState, ...JSON.parse(raw) };
+      } catch (e) {}
+      applyTheme();
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+      updateGlobalProgress();
+    }
+    function applyTheme() {
+      document.documentElement.setAttribute('data-theme', appState.theme);
+      const isDark = appState.theme === 'dark';
+      document.getElementById('desktopThemeBtn').textContent = isDark ? '☀️ Chuyển sang Light Mode' : '🌙 Chuyển sang Dark Mode';
+      document.getElementById('mobileThemeBtn').textContent = isDark ? '☀️ Light' : '🌙 Dark';
+    }
+    function toggleTheme() {
+      appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(); saveState();
+    }
+
+    function updateGlobalProgress() {
+      const tCount = appState.completedTopics.length;
+      const fcCount = appState.fcKnown.length;
+      let qCorrect = 0;
+      QUIZ_DATA.forEach(q => { if (appState.quizAnswers[q.id] === q.ans) qCorrect++; });
+
+      document.getElementById('navOverviewBadge').textContent = `${tCount}/${OVERVIEW_TOPICS.length}`;
+      document.getElementById('navFcBadge').textContent = `${fcCount}/${FLASHCARDS.length}`;
+      document.getElementById('navQuizBadge').textContent = `${qCorrect}/${QUIZ_DATA.length}`;
+
+      const total = OVERVIEW_TOPICS.length + FLASHCARDS.length + QUIZ_DATA.length;
+      const pct = Math.round(((tCount + fcCount + qCorrect) / total) * 100);
+      document.getElementById('sidebarProgressPct').textContent = `${pct}%`;
+      document.getElementById('sidebarProgressFill').style.width = `${pct}%`;
+      document.getElementById('headerProgressPct').textContent = `${pct}%`;
+      document.getElementById('headerProgressFill').style.width = `${pct}%`;
+      document.getElementById('headerStatsText').textContent = `Lý thuyết: ${tCount}/8 • Flashcards: ${fcCount}/24 • Trắc nghiệm đúng: ${qCorrect}/40`;
+    }
+
+    /* ==========================================================================
+       3. NAVIGATION
+       ========================================================================== */
+    let activeTab = 'overview';
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.module-section').forEach(s => s.classList.remove('active'));
+      document.getElementById(`tab-${tab}`).classList.add('active');
+      document.querySelectorAll('.nav-btn, .mobile-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function switchLab(num) {
+      document.querySelectorAll('.lab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(`lab-${num}`).classList.add('active');
+      document.querySelectorAll('.lab-tab-btn').forEach((b, idx) => b.classList.toggle('active', idx + 1 === num));
+      if (num === 5) drawPointCanvas();
+    }
+
+    /* ==========================================================================
+       4. TAB 1: OVERVIEW
+       ========================================================================== */
+    function renderOverview() {
+      document.getElementById('roadmapContainer').innerHTML = OVERVIEW_TOPICS.map(t => {
+        const done = appState.completedTopics.includes(t.id);
+        return `
+          <div class="topic-card ${done ? 'completed' : ''}" id="card-${t.id}">
+            <div class="topic-header" onclick="document.getElementById('card-${t.id}').classList.toggle('open')">
+              <div class="topic-title-wrap">
+                <div class="topic-num">${done ? '✓' : t.num}</div>
+                <div>
+                  <div class="topic-title">${t.title}</div>
+                  <div class="topic-sub">${t.sub}</div>
+                </div>
+              </div>
+              <span style="color:var(--text-muted); font-size:18px;">▾</span>
+            </div>
+            <div class="topic-body">
+              <ul>${t.points.map(p => `<li>${p}</li>`).join('')}</ul>
+              <button class="btn btn-sm ${done ? 'btn-green' : 'btn-primary'}" onclick="toggleTopicDone('${t.id}')">
+                ${done ? '✓ Đã học (Bấm để bỏ)' : 'Đánh dấu Đã học'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    function toggleTopicDone(id) {
+      const idx = appState.completedTopics.indexOf(id);
+      if (idx >= 0) appState.completedTopics.splice(idx, 1);
+      else appState.completedTopics.push(id);
+      saveState(); renderOverview();
+      document.getElementById(`card-${id}`).classList.add('open');
+    }
+
+    /* ==========================================================================
+       5. TAB 2: 6 INTERACTIVE LABS
+       ========================================================================== */
+    // --- LAB 1: SCANNER INPUT BUFFER ---
+    let bufStep = 0;
+    function resetBufferLab() {
+      bufStep = 0;
+      renderBufferLab();
+    }
+    function stepBufferLab() {
+      const mode = document.getElementById('bufMode').value;
+      const maxSteps = mode === 'trap' ? 2 : 3;
+      bufStep = (bufStep + 1) % (maxSteps + 1);
+      renderBufferLab();
+    }
+    function renderBufferLab() {
+      const raw = document.getElementById('bufInput').value || 'Wilson Wee';
+      const mode = document.getElementById('bufMode').value;
+      const chars = [...raw.split(''), '\\n'];
+      const firstSpace = raw.indexOf(' ');
+      const tokenEnd = firstSpace === -1 ? raw.length : firstSpace;
+      const s1Val = raw.slice(0, tokenEnd);
+      const restVal = raw.slice(tokenEnd);
+
+      document.getElementById('bufCells').innerHTML = chars.map((ch, idx) => {
+        let cls = '';
+        if (bufStep >= 1 && idx < tokenEnd) cls = 'read-s1';
+        if (mode === 'trap' && bufStep >= 2 && idx >= tokenEnd) cls = 'read-s2';
+        if (mode === 'flush' && bufStep >= 2 && idx >= tokenEnd) cls = 'read-flush';
+        if ((bufStep === 0 && idx === 0) || (bufStep === 1 && idx === tokenEnd)) cls += ' cursor';
+        return `<div class="buf-cell ${cls}">${ch === ' ' ? '␣' : ch}</div>`;
+      }).join('');
+
+      if (mode === 'trap') {
+        document.getElementById('bufCodeView').textContent =
+`${bufStep === 1 ? '▶ ' : '  '}String s1 = sc.next();
+${bufStep === 2 ? '▶ ' : '  '}String s2 = sc.nextLine(); // BẪY TRÔI LỆNH!
+  System.out.println("[" + s1 + "][" + s2 + "]");`;
+        if (bufStep === 0) {
+          document.getElementById('bufVarsOut').textContent = 's1 = (chưa đọc) | s2 = (chưa đọc)';
+          document.getElementById('bufExplainOut').textContent = 'Bấm "Bước tiếp theo" để xem sc.next() đọc từ đầu tiên.';
+        } else if (bufStep === 1) {
+          document.getElementById('bufVarsOut').textContent = `s1 = "${s1Val}" | s2 = (chưa đọc)`;
+          document.getElementById('bufExplainOut').textContent = `sc.next() dừng lại ngay trước khoảng trắng, để lại "${restVal}\\n" kẹt trong bộ đệm!`;
+        } else {
+          document.getElementById('bufVarsOut').textContent = `s1 = "${s1Val}" | s2 = "${restVal}"`;
+          document.getElementById('bufExplainOut').textContent = `sc.nextLine() hốt ngay phần "${restVal}" thừa (không chờ nhập mới). Output: [${s1Val}][${restVal}]`;
+        }
+      } else {
+        document.getElementById('bufCodeView').textContent =
+`${bufStep === 1 ? '▶ ' : '  '}String s1 = sc.next();
+${bufStep === 2 ? '▶ ' : '  '}sc.nextLine(); // Xả sạch bộ đệm!
+${bufStep === 3 ? '▶ ' : '  '}String s2 = sc.nextLine(); // Chờ nhập dòng mới`;
+        if (bufStep === 0) {
+          document.getElementById('bufVarsOut').textContent = 's1 = (chưa đọc) | s2 = (chưa đọc)';
+          document.getElementById('bufExplainOut').textContent = 'Bấm "Bước tiếp theo" để xem cách xả đệm an toàn.';
+        } else if (bufStep === 1) {
+          document.getElementById('bufVarsOut').textContent = `s1 = "${s1Val}"`;
+          document.getElementById('bufExplainOut').textContent = `sc.next() lấy "${s1Val}", còn lại "${restVal}\\n" trong bộ đệm.`;
+        } else if (bufStep === 2) {
+          document.getElementById('bufVarsOut').textContent = `s1 = "${s1Val}" | Bộ đệm đã trống!`;
+          document.getElementById('bufExplainOut').textContent = 'Lệnh sc.nextLine() trung gian đã tiêu thụ hết phần thừa và ký tự \\n.';
+        } else {
+          document.getElementById('bufVarsOut').textContent = `s1 = "${s1Val}" | s2 = (Sẵn sàng nhận dòng mới!)`;
+          document.getElementById('bufExplainOut').textContent = 'Bộ đệm sạch hoàn toàn, chương trình dừng chờ người dùng nhập chuỗi mới cho s2.';
+        }
+      }
+    }
+
+    // --- LAB 2: STATIC VS INSTANCE & OVERLOADING ---
+    const STATIC_CALLS = [
+      { code: 'Math.pow(3.5, 2.2)', ok: true, msg: '✅ COMPILE OK — pow() là Class Method (static) của lớp Math, gọi trực tiếp qua tên lớp.' },
+      { code: 'Scanner.nextInt()', ok: false, msg: '❌ COMPILE ERROR — nextInt() là Instance Method, bắt buộc phải tạo đối tượng Scanner sc = new Scanner(System.in) trước!' },
+      { code: 'sc.nextInt()', ok: true, msg: '✅ COMPILE OK — Gọi Instance Method thông qua biến đối tượng sc ("passing a message to an object").' },
+      { code: 'String.valueOf(123)', ok: true, msg: '✅ COMPILE OK — valueOf() là Class Method (static) của lớp String, trả về chuỗi "123".' },
+      { code: 'String.toUpperCase()', ok: false, msg: '❌ COMPILE ERROR — toUpperCase() là Instance Method, không thể gọi qua tên lớp String.' },
+      { code: '"hello".toUpperCase()', ok: true, msg: '✅ COMPILE OK — "hello" là một đối tượng String thực thụ nên gọi được instance method toUpperCase() → "HELLO".' }
+    ];
+    const OVERLOAD_CASES = [
+      { label: 'Khác kiểu tham số: abs(int) vs abs(double)', ok: true, code: 'static int abs(int a)\nstatic double abs(double a)\n\n✅ OVERLOADING HỢP LỆ: Cùng tên, khác kiểu dữ liệu tham số.' },
+      { label: 'Khác số tham số: substring(int) vs substring(int, int)', ok: true, code: 'String substring(int beginIndex)\nString substring(int beginIndex, int endIndex)\n\n✅ OVERLOADING HỢP LỆ: Cùng tên, khác số lượng tham số.' },
+      { label: 'Chỉ khác kiểu trả về: int sum(int,int) vs double sum(int,int)', ok: false, code: 'public static int sum(int a, int b)\npublic static double sum(int a, int b)\n\n❌ COMPILE ERROR: Danh sách tham số giống hệt nhau! Java KHÔNG phân biệt Overloading dựa vào kiểu trả về.' }
+    ];
+    function initLab2() {
+      document.getElementById('staticCallBtns').innerHTML = STATIC_CALLS.map((c, i) =>
+        `<button class="btn btn-sm" style="font-family:var(--font-mono);" onclick="showStaticCall(${i})">${c.code}</button>`
+      ).join('');
+      showStaticCall(0);
+      document.getElementById('overloadBtns').innerHTML = OVERLOAD_CASES.map((c, i) =>
+        `<button class="btn btn-sm" onclick="showOverload(${i})">${c.label}</button>`
+      ).join('');
+      showOverload(0);
+    }
+    function showStaticCall(i) {
+      const c = STATIC_CALLS[i];
+      document.getElementById('staticCallOut').textContent = `// Lời gọi: ${c.code}\n${c.msg}`;
+    }
+    function showOverload(i) {
+      document.getElementById('overloadOut').textContent = OVERLOAD_CASES[i].code;
+    }
+
+    // --- LAB 3: DECIMALFORMAT ---
+    function setDfNum(v) { document.getElementById('dfNum').value = v; updateDecimalFormat(); }
+    function setDfPattern(p) { document.getElementById('dfPattern').value = p; updateDecimalFormat(); }
+    function formatJavaDecimal(num, pat) {
+      let val = num;
+      const isPct = pat.includes('%');
+      if (isPct) val = val * 100;
+      const cleanPat = pat.replace('%', '');
+      const hasComma = cleanPat.includes(',');
+      const parts = cleanPat.split('.');
+      const fracPat = parts[1] || '';
+      const maxDec = fracPat.length;
+      const minDec = (fracPat.match(/0/g) || []).length;
+
+      let fixed = val.toFixed(maxDec);
+      let [intPart, decPart] = fixed.split('.');
+      if (decPart !== undefined) {
+        while (decPart.length > minDec && decPart.endsWith('0')) {
+          decPart = decPart.slice(0, -1);
+        }
+      }
+      if (hasComma) {
+        intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+      const res = (decPart && decPart.length > 0) ? `${intPart}.${decPart}` : intPart;
+      return isPct ? res + '%' : res;
+    }
+    function updateDecimalFormat() {
+      const num = parseFloat(document.getElementById('dfNum').value);
+      const pat = document.getElementById('dfPattern').value || '0.000';
+      if (isNaN(num)) return;
+      document.getElementById('dfResultStr').textContent = `"${formatJavaDecimal(num, pat)}"`;
+      document.getElementById('dfOrigVal').textContent = `x = ${num}`;
+    }
+
+    // --- LAB 4: RANDOM & SEED ---
+    function setRndPreset(mn, mx) {
+      document.getElementById('rndMin').value = mn;
+      document.getElementById('rndMax').value = mx;
+      runRandomSim();
+    }
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function runRandomSim() {
+      let mn = parseInt(document.getElementById('rndMin').value, 10);
+      let mx = parseInt(document.getElementById('rndMax').value, 10);
+      if (isNaN(mn)) mn = 51;
+      if (isNaN(mx)) mx = 70;
+      if (mn > mx) [mn, mx] = [mx, mn];
+      const count = mx - mn + 1;
+      const useSeed = document.getElementById('rndUseSeed').checked;
+      const signStr = mn >= 0 ? `+ ${mn}` : `- ${Math.abs(mn)}`;
+
+      document.getElementById('rndCodeOut').textContent =
+`// Đoạn [${mn}, ${mx}] có (${mx} - (${mn}) + 1) = ${count} giá trị nguyên:
+// Cách 1 (Math.random()):
+int num1 = (int)(Math.random() * ${count}) ${signStr};
+
+// Cách 2 (java.util.Random):
+Random rnd = new Random(${useSeed ? '12345L' : ''});
+int num2 = rnd.nextInt(${count}) ${signStr};`;
+
+      document.getElementById('rndNote').textContent = useSeed
+        ? '🔒 Đang dùng Seed cố định (12345L): Bấm "Chạy lại từ đầu" bao nhiêu lần cũng sinh đúng 15 số giống hệt nhau!'
+        : '🎲 Chế độ ngẫu nhiên tự do (new Random()): Mỗi lần chạy sinh ra 15 số mới.';
+
+      const rng = useSeed ? mulberry32(12345) : Math.random;
+      const nums = Array.from({ length: 15 }, () => Math.floor(rng() * count) + mn);
+      document.getElementById('rndResults').innerHTML = nums.map(n => `<div class="rand-chip">${n}</div>`).join('');
+    }
+
+    // --- LAB 5: POINT 2D & NPE ---
+    let ptMode = 3, ptX = 12, ptY = -7;
+    function setPointMode(m) {
+      ptMode = m;
+      document.getElementById('pointControls').style.display = m === 3 ? 'flex' : 'none';
+      renderPointLab();
+    }
+    function movePoint(x, y) { ptX = x; ptY = y; renderPointLab(); }
+    function translatePoint(dx, dy) { ptX += dx; ptY += dy; renderPointLab(); }
+
+    function renderPointLab() {
+      const stBox = document.getElementById('pointStatusBox');
+      const memBox = document.getElementById('pointMemBox');
+      if (ptMode === 1) {
+        stBox.textContent = `Point pt;\npt.setLocation(12, 10);\n\n❌ COMPILATION ERROR!\nvariable pt might not have been initialized`;
+        memBox.innerHTML = `<span class="tag tag-red">STACK: pt (Chưa khởi tạo)</span><div style="margin-top:8px; color:var(--text-secondary);">Đối tượng Point chưa hề tồn tại trên Heap!</div>`;
+      } else if (ptMode === 2) {
+        stBox.textContent = `Point pt = null;\npt.setLocation(12, 10);\n\n💥 RUNTIME ERROR (NullPointerException)!\nBiên dịch OK nhưng nổ lỗi khi gọi method trên null.`;
+        memBox.innerHTML = `<span class="tag tag-orange">STACK: pt = null</span> → <span class="tag tag-red">NULL</span><div style="margin-top:8px; color:var(--text-secondary);">Không trỏ vào đối tượng nào trên Heap.</div>`;
+      } else {
+        stBox.textContent = `Point pt = new Point(${ptX}, ${ptY});\npt.x          // ${ptX} (kiểu int)\npt.getX()     // ${ptX}.0 (kiểu double!)\npt.toString() // "java.awt.Point[x=${ptX},y=${ptY}]"`;
+        memBox.innerHTML = `<span class="tag tag-purple">STACK: pt (0x4F2A)</span> ──▶ <span class="tag tag-green">HEAP: Point(x=${ptX}, y=${ptY})</span>`;
+      }
+      drawPointCanvas();
+    }
+
+    function drawPointCanvas() {
+      const cvs = document.getElementById('pointCanvas');
+      if (!cvs) return;
+      const ctx = cvs.getContext('2d');
+      const w = cvs.width, h = cvs.height;
+      const cx = w / 2, cy = h / 2, scale = 10;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = 'rgba(148,163,184,0.15)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 20) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y < h; y += 20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+      // Axes
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px monospace';
+      ctx.fillText('O(0,0)', cx + 4, cy - 4);
+      ctx.fillText('+X', w - 20, cy - 6);
+      ctx.fillText('+Y', cx + 6, 14);
+
+      if (ptMode === 3) {
+        const px = cx + ptX * scale;
+        const py = cy - ptY * scale;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(`pt(${ptX}, ${ptY})`, px + 10, py - 6);
+      } else {
+        ctx.fillStyle = '#ef4444';
+        ctx.font = 'bold 14px monospace';
+        ctx.fillText(ptMode === 1 ? 'NO OBJECT (Compile Error)' : 'NULL REFERENCE (NPE)', 90, cy - 20);
+      }
+    }
+
+    // --- LAB 6: WRAPPER CLASSES ---
+    function updateWrapperLab() {
+      const raw = document.getElementById('wrapInput').value.trim();
+      const parsed = parseInt(raw, 10);
+      if (isNaN(parsed) || !/^-?\d+$/.test(raw)) {
+        document.getElementById('wrapOut').textContent = `// Nhập chuỗi "${raw}"\n❌ NumberFormatException: Chuỗi không phải số nguyên hợp lệ!`;
+        return;
+      }
+      document.getElementById('wrapOut').textContent =
+`String s = "${raw}";
+int a = Integer.parseInt(s);     // ${parsed} (primitive int)
+Integer b = Integer.valueOf(s);  // ${parsed} (Integer object)
+int c = b.intValue();            // ${parsed} (unboxing về int)
+String back = Integer.toString(${parsed}); // "${parsed}" (String)`;
+    }
+
+    /* ==========================================================================
+       6. TAB 3: 3D FLASHCARDS (24)
+       ========================================================================== */
+    let fcDeck = [...FLASHCARDS], fcIdx = 0;
+    function filterFlashcards() {
+      const val = document.getElementById('fcFilter').value;
+      if (val === 'all') fcDeck = [...FLASHCARDS];
+      else if (val === 'review') fcDeck = FLASHCARDS.filter(c => !appState.fcKnown.includes(c.id));
+      else fcDeck = FLASHCARDS.filter(c => c.cat === val);
+      fcIdx = 0; renderFlashcard();
+    }
+    function shuffleFlashcards() {
+      for (let i = fcDeck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [fcDeck[i], fcDeck[j]] = [fcDeck[j], fcDeck[i]];
+      }
+      fcIdx = 0; renderFlashcard();
+    }
+    function renderFlashcard() {
+      document.getElementById('fcStage').classList.remove('flipped');
+      if (!fcDeck.length) {
+        document.getElementById('fcCounter').textContent = '0 / 0';
+        document.getElementById('fcQuestion').textContent = '🎉 Tuyệt vời! Bạn đã thuộc hết thẻ trong mục này.';
+        document.getElementById('fcAnswer').textContent = 'Chọn "Tất cả chủ đề" để ôn tập lại.';
+        return;
+      }
+      const c = fcDeck[fcIdx];
+      const known = appState.fcKnown.includes(c.id);
+      document.getElementById('fcCounter').textContent = `Thẻ ${fcIdx + 1} / ${fcDeck.length}`;
+      document.getElementById('fcCategory').textContent = c.cat;
+      const st = document.getElementById('fcStatusTag');
+      st.textContent = known ? '✓ Đã thuộc' : 'Chưa thuộc';
+      st.className = `tag ${known ? 'tag-green' : 'tag-purple'}`;
+      document.getElementById('fcQuestion').textContent = c.q;
+      document.getElementById('fcAnswer').innerHTML = c.a.replace(/\n/g, '<br>');
+    }
+    function flipCard() { document.getElementById('fcStage').classList.toggle('flipped'); }
+    function nextCard() { if (fcDeck.length) { fcIdx = (fcIdx + 1) % fcDeck.length; renderFlashcard(); } }
+    function prevCard() { if (fcDeck.length) { fcIdx = (fcIdx - 1 + fcDeck.length) % fcDeck.length; renderFlashcard(); } }
+    function markCard(isKnown) {
+      if (!fcDeck.length) return;
+      const id = fcDeck[fcIdx].id;
+      const idx = appState.fcKnown.indexOf(id);
+      if (isKnown && idx === -1) appState.fcKnown.push(id);
+      if (!isKnown && idx !== -1) appState.fcKnown.splice(idx, 1);
+      saveState(); nextCard();
+    }
+
+    /* ==========================================================================
+       7. TAB 4: 40-QUESTION QUIZ
+       ========================================================================== */
+    let quizOrder = [...QUIZ_DATA], quizIdx = 0;
+    function applyQuizFilter() {
+      const f = document.getElementById('quizScopeFilter').value;
+      if (f === 'all') quizOrder = [...QUIZ_DATA];
+      else if (f === 'part1') quizOrder = QUIZ_DATA.filter(q => q.id <= 14);
+      else quizOrder = QUIZ_DATA.filter(q => q.id >= 15);
+      quizIdx = 0; renderQuiz();
+    }
+    function renderQuiz() {
+      const q = quizOrder[quizIdx];
+      const chosen = appState.quizAnswers[q.id];
+      const letters = ['A', 'B', 'C', 'D'];
+
+      document.getElementById('quizNumBadge').textContent = `Câu ${quizIdx + 1} / ${quizOrder.length} (Gốc: #${q.id})`;
+      document.getElementById('quizQuestionText').textContent = q.q;
+
+      let correctCount = 0, answeredCount = 0;
+      QUIZ_DATA.forEach(item => {
+        if (appState.quizAnswers[item.id] !== undefined) {
+          answeredCount++;
+          if (appState.quizAnswers[item.id] === item.ans) correctCount++;
+        }
+      });
+      document.getElementById('quizScoreLive').textContent = `Đúng: ${correctCount} / ${answeredCount}`;
+
+      document.getElementById('quizOptions').innerHTML = q.opts.map((opt, idx) => {
+        let cls = '';
+        if (chosen !== undefined) {
+          if (idx === q.ans) cls = 'correct';
+          else if (idx === chosen) cls = 'wrong';
+        }
+        return `
+          <button class="quiz-opt ${cls}" onclick="answerQuiz(${idx})" ${chosen !== undefined ? 'disabled' : ''}>
+            <span class="opt-letter">${letters[idx]}</span>
+            <span>${opt}</span>
+          </button>
+        `;
+      }).join('');
+
+      const expBox = document.getElementById('quizExplain');
+      if (chosen !== undefined) {
+        expBox.innerHTML = `<strong>${chosen === q.ans ? '✓ Chính xác!' : '✗ Chưa chính xác.'}</strong> ${q.exp}`;
+        expBox.classList.add('show');
+      } else {
+        expBox.classList.remove('show');
+      }
+
+      document.getElementById('quizGrid').innerHTML = quizOrder.map((item, idx) => {
+        const ans = appState.quizAnswers[item.id];
+        let st = '';
+        if (ans !== undefined) st = ans === item.ans ? 'is-correct' : 'is-wrong';
+        return `<button class="q-dot ${idx === quizIdx ? 'current' : ''} ${st}" onclick="jumpQuiz(${idx})">${item.id}</button>`;
+      }).join('');
+
+      document.getElementById('quizSummaryBox').innerHTML =
+        `Tiến độ: <strong>${answeredCount}/40</strong> câu • Điểm dự kiến: <strong style="color:var(--cyan);">${((correctCount / 40) * 10).toFixed(2)} / 10</strong>`;
+    }
+    function answerQuiz(optIdx) {
+      const q = quizOrder[quizIdx];
+      if (appState.quizAnswers[q.id] !== undefined) return;
+      appState.quizAnswers[q.id] = optIdx;
+      saveState(); renderQuiz();
+    }
+    function nextQuiz() { quizIdx = (quizIdx + 1) % quizOrder.length; renderQuiz(); }
+    function prevQuiz() { quizIdx = (quizIdx - 1 + quizOrder.length) % quizOrder.length; renderQuiz(); }
+    function jumpQuiz(idx) { quizIdx = idx; renderQuiz(); }
+
+    function shuffleQuizQuestions() {
+      for (let i = quizOrder.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [quizOrder[i], quizOrder[j]] = [quizOrder[j], quizOrder[i]];
+      }
+      quizIdx = 0; renderQuiz();
+    }
+    function retryWrongQuestions() {
+      const wrongs = QUIZ_DATA.filter(q => appState.quizAnswers[q.id] !== undefined && appState.quizAnswers[q.id] !== q.ans);
+      if (!wrongs.length) return;
+      wrongs.forEach(q => delete appState.quizAnswers[q.id]);
+      quizOrder = wrongs; quizIdx = 0; saveState(); renderQuiz();
+    }
+    function resetQuiz() {
+      appState.quizAnswers = {};
+      document.getElementById('quizScopeFilter').value = 'all';
+      quizOrder = [...QUIZ_DATA]; quizIdx = 0; saveState(); renderQuiz();
+    }
+
+    /* ==========================================================================
+       8. TAB 5: 10 TRAPS & Q&A
+       ========================================================================== */
+    function renderTraps() {
+      document.getElementById('trapsContainer').innerHTML = EXAM_TRAPS.map(t => `
+        <div class="trap-card">
+          <h4><span>${t.title}</span><span class="tag tag-orange">${t.tag}</span></h4>
+          <p>${t.desc}</p>
+          <div class="vs-box">
+            <span class="vs-wrong">${t.wrong}</span>
+            <span class="vs-right">${t.right}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+    function toggleQA(id) { document.getElementById(id).classList.toggle('show'); }
+
+    /* ==========================================================================
+       9. KEYBOARD SHORTCUTS & INIT
+       ========================================================================== */
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (activeTab === 'flashcards') {
+        if (e.code === 'Space') { e.preventDefault(); flipCard(); }
+        else if (e.code === 'ArrowRight') nextCard();
+        else if (e.code === 'ArrowLeft') prevCard();
+      } else if (activeTab === 'quiz') {
+        if (e.key === '1') answerQuiz(0);
+        else if (e.key === '2') answerQuiz(1);
+        else if (e.key === '3') answerQuiz(2);
+        else if (e.key === '4') answerQuiz(3);
+        else if (e.key === 'Enter') nextQuiz();
+      }
+    });
+
+    window.onload = function () {
+      loadState();
+      renderOverview();
+      updateGlobalProgress();
+
+      resetBufferLab();
+      initLab2();
+      updateDecimalFormat();
+      runRandomSim();
+      renderPointLab();
+      updateWrapperLab();
+
+      renderFlashcard();
+      renderQuiz();
+      renderTraps();
+    };
+  </script>
+</body>
+</html>
